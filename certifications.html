@@ -17,13 +17,14 @@
     h1 { font-weight: 400; font-size: 48px; line-height: 1.1; margin: 64px 0 20px; color: var(--ink); }
     .list { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--line); }
     .list li { padding: 22px 0; border-bottom: 1px solid var(--line); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 19px; color: var(--ink); display: flex; gap: 18px; align-items: flex-start; }
-    .list .logo { flex: 0 0 132px; min-height: 56px; display: flex; align-items: center; justify-content: center; text-align: center; background: #fff7d6; border: 1px solid #e0b84f; border-radius: 8px; padding: 10px 8px; font-size: 13px; font-weight: 700; line-height: 1.25; color: var(--ink); }
+    .list .logo { flex: 0 0 132px; height: 132px; display: flex; align-items: center; justify-content: center; background: #fff; border: 1px solid #e0b84f; border-radius: 8px; padding: 14px; box-sizing: border-box; }
+    .list .logo img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
     .list .cert { flex: 1; min-width: 0; }
     .list .sub { display: block; font-size: 15px; color: var(--muted); margin-top: 2px; }
     .note { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 15px; color: var(--muted); }
     hr { border: none; border-top: 1px solid var(--line); margin: 56px 0; }
     footer { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 15px; color: var(--muted); }
-    @media (max-width: 640px) { body { font-size: 18px; } h1 { font-size: 38px; } .top { flex-direction: column; gap: 16px; align-items: flex-start; } .top nav a { margin-left: 0; margin-right: 20px; } .list li { gap: 12px; } .list .logo { flex-basis: 104px; min-height: 48px; font-size: 12px; } }
+    @media (max-width: 640px) { body { font-size: 18px; } h1 { font-size: 38px; } .top { flex-direction: column; gap: 16px; align-items: flex-start; } .top nav a { margin-left: 0; margin-right: 20px; } .list li { gap: 12px; } .list .logo { flex-basis: 104px; height: 104px; padding: 10px; } }
   </style>
 </head>
 <body>
@@ -40,52 +41,52 @@
     <h1>Certifications</h1>
     <ul class="list">
       <li>
-        <span class="logo">DeepLearning.AI</span>
+        <span class="logo"><img src="logo-deeplearning-ai.png" alt="DeepLearning.AI" /></span>
         <span class="cert">
           <a href="https://www.deeplearning.ai/certificates/3055b75e-d2b4-4021-9b8f-a5ee3d50db42?certificateId=3055b75e-d2b4-4021-9b8f-a5ee3d50db42" target="_blank" rel="noopener">Agentic AI</a>
           <span class="sub">View certificate ↗</span>
         </span>
       </li>
       <li>
-        <span class="logo">Hugging Face</span>
+        <span class="logo"><img src="logo-huggingface.svg" alt="Hugging Face" /></span>
         <span class="cert">
           <a href="https://www.linkedin.com/in/koushalsmodi/overlay/Certifications/1597874310/treasury/?profileId=ACoAACx5ATcB9D6hJVniPD1I3CLpnXgxRu0adDA" target="_blank" rel="noopener">AI Agents Fundamentals</a>
-          <span class="sub">View credential on LinkedIn ↗</span>
+          <span class="sub">View certificate ↗</span>
         </span>
       </li>
       <li>
-        <span class="logo">LangChain</span>
+        <span class="logo"><img src="logo-langchain.svg" alt="LangChain" /></span>
         <span class="cert">
           <a href="https://academy.langchain.com/certificates/jjxxjpvfqs" target="_blank" rel="noopener">Foundation: Introduction to LangChain - Python</a>
           <span class="sub">View certificate ↗</span>
         </span>
       </li>
       <li>
-        <span class="logo">HackerRank</span>
+        <span class="logo"><img src="logo-hackerrank.svg" alt="HackerRank" /></span>
         <span class="cert">
           <a href="https://www.hackerrank.com/certificates/iframe/5703b0f884df" target="_blank" rel="noopener">Python</a>
           <span class="sub">View certificate ↗</span>
         </span>
       </li>
       <li>
-        <span class="logo">Kaggle</span>
+        <span class="logo"><img src="logo-kaggle.svg" alt="Kaggle" /></span>
         <span class="cert">
           <a href="https://www.linkedin.com/in/koushalsmodi/overlay/Certifications/1130113442/treasury/?profileId=ACoAACx5ATcB9D6hJVniPD1I3CLpnXgxRu0adDA" target="_blank" rel="noopener">Kaggle: Intro to Deep Learning</a>
-          <span class="sub">View credential on LinkedIn ↗</span>
+          <span class="sub">View certificate ↗</span>
         </span>
       </li>
       <li>
-        <span class="logo">Kaggle</span>
+        <span class="logo"><img src="logo-kaggle.svg" alt="Kaggle" /></span>
         <span class="cert">
           <a href="https://www.linkedin.com/in/koushalsmodi/overlay/Certifications/736038357/treasury/?profileId=ACoAACx5ATcB9D6hJVniPD1I3CLpnXgxRu0adDA" target="_blank" rel="noopener">Kaggle: Intro to Machine Learning</a>
-          <span class="sub">View credential on LinkedIn ↗</span>
+          <span class="sub">View certificate ↗</span>
         </span>
       </li>
       <li>
-        <span class="logo">Harvard CS50</span>
+        <span class="logo"><img src="logo-harvard.svg" alt="Harvard University" /></span>
         <span class="cert">
           <a href="https://certificates.cs50.io/9eeed926-d040-4e5e-beeb-285a6e0e3c07.pdf?size=letter" target="_blank" rel="noopener">Harvard CS50: Introduction to Computer Science</a>
-          <span class="sub">View certificate (PDF) ↗</span>
+          <span class="sub">View certificate ↗</span>
         </span>
       </li>
     </ul>
