@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Retrieval Augmented Generation (RAG) — Koushal S Modi</title>
+  <meta name="description" content="Notes from the DeepLearning.AI Retrieval Augmented Generation (RAG) course: RAG architecture, information retrieval, vector databases, LLMs and text generation, and RAG systems in production." />
+  <style>
+    :root { --ink: #4a3200; --body: #543d00; --muted: #8a6d1f; --line: #eadfba; }
+    body { margin: 0; color: var(--body); font-family: Georgia, "Times New Roman", serif; font-size: 20px; line-height: 1.65; background: #fffdf2; border-top: 6px solid #ffbf00; }
+    a { color: var(--body); text-decoration: underline; text-decoration-color: #e0b84f; text-underline-offset: 3px; }
+    a:hover { text-decoration-color: var(--ink); }
+    .top { max-width: 1080px; margin: 0 auto; padding: 28px 24px 0; display: flex; justify-content: space-between; align-items: center; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 15px; }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); font-weight: 600; }
+    .top nav a { text-decoration: none; color: #7a5c00; margin-left: 26px; }
+    .top nav a:hover, .top nav a.active { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+    main { max-width: 760px; margin: 0 auto; padding: 0 24px 80px; }
+    h1 { font-weight: 400; font-size: 48px; line-height: 1.1; margin: 64px 0 20px; color: var(--ink); }
+    h2 { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 24px; color: var(--ink); margin: 52px 0 8px; padding-top: 28px; border-top: 1px solid var(--line); }
+    h3 { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 19px; color: var(--ink); margin: 28px 0 6px; }
+    .meta { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 15px; color: var(--muted); margin: 0 0 12px; }
+    .contents { background: #fff7d6; border: 1px solid var(--line); border-radius: 8px; padding: 18px 22px; margin: 28px 0 8px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 16px; }
+    .contents strong { color: var(--ink); display: block; margin-bottom: 8px; }
+    .contents ol { margin: 0; padding-left: 22px; }
+    .contents li { margin: 5px 0; }
+    ul { margin: 8px 0 12px; padding-left: 24px; }
+    li { margin: 6px 0; }
+    code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 16px; background: #fff7d6; padding: 1px 5px; border-radius: 4px; }
+    figure { margin: 24px 0; }
+    figure img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+    figcaption { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 15px; color: var(--muted); margin-top: 8px; }
+    hr { border: none; border-top: 1px solid var(--line); margin: 56px 0; }
+    footer { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 15px; color: var(--muted); }
+    @media (max-width: 640px) { body { font-size: 18px; } h1 { font-size: 38px; } .top { flex-direction: column; gap: 16px; align-items: flex-start; } .top nav a { margin-left: 0; margin-right: 20px; } }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <a class="brand" href="index.html">Koushal S Modi</a>
+    <nav>
+      <a href="writing.html" class="active">Writing</a>
+      <a href="projects.html">Projects</a>
+      <a href="certifications.html">Certifications</a>
+      <a href="index.html">About</a>
+    </nav>
+  </div>
+  <main>
+    <h1>Retrieval Augmented Generation (RAG)</h1>
+    <p class="meta">Learning note · Notes from the DeepLearning.AI Retrieval Augmented Generation (RAG) course</p>
+    <p>These are my notes from the DeepLearning.AI course on Retrieval Augmented Generation (RAG). The idea is simple to state and rich to build well: instead of asking a large language model to answer only from what it learned during training, you first retrieve the most relevant information from a trusted knowledge base, add it to the prompt, and then let the model generate an answer grounded in that information.</p>
+    <p>The notes follow the course in five parts — what RAG is and where it is used, how information retrieval and search work, how vector databases make retrieval scale, how the language model side generates text, and what changes when a RAG system has to run in production. The diagrams are from the course.</p>
+    <div class="contents">
+      <strong>Contents</strong>
+      <ol>
+        <li><a href="#module-1">Module 1: RAG Overview</a></li>
+        <li><a href="#module-2">Module 2: Information Retrieval and Search Foundations</a></li>
+        <li><a href="#module-3">Module 3: Information Retrieval with Vector Databases</a></li>
+        <li><a href="#module-4">Module 4: LLMs and Text Generation</a></li>
+        <li><a href="#module-5">Module 5: RAG Systems in Production</a></li>
+        <li><a href="#summary">Summary</a></li>
+      </ol>
+    </div>
+
+<h2 id="module-1">Module 1: RAG Overview</h2>
+
+<h3>Introduction to RAG</h3>
+<p>Retrieval Augmented Generation (RAG) gives a model access to proprietary data and lets it answer based on that data, even though the LLM may not necessarily have had that data when it was trained.</p>
+<p>LLMs are already powerful. They can:</p>
+<ul>
+  <li>Summarize text</li>
+  <li>Generate code</li>
+  <li>Rewrite content</li>
+</ul>
+<p>RAG further improves them. Answering a question can be broken into two steps: first collecting the information needed, and then reasoning over it to produce a response. Some questions can be answered from knowledge the model already has, while others need research before the model can synthesize a useful answer.</p>
+<figure><img src="rag-01.jpg" alt="Slide titled Two Steps for Answering Questions, showing Retrieval as Collect Information leading to Generation as Reason and Respond, with hotel examples in Vancouver" loading="lazy" /><figcaption>Answering questions in two steps — “Retrieval” to collect information, then “Generation” to reason and respond — from the course.</figcaption></figure>
+<p>There are important things LLMs do not know:</p>
+<ul>
+  <li><strong>Private databases:</strong> LLMs cannot access confidential information.</li>
+  <li><strong>Hard-to-access information:</strong> Some information isn’t widely available online, making it inaccessible to LLMs.</li>
+  <li><strong>Real-time data:</strong> LLMs are trained on past data and don’t update automatically.</li>
+</ul>
+<p>RAG adds a retrieval step to manage a knowledge base of trusted information. It finds the most relevant information, shares that information with the LLM, and improves the generation. In short: just add it in the prompt!</p>
+
+<h3>Applications of RAG</h3>
+<p><strong>Real-world applications</strong> of RAG include the following.</p>
+
+<p><strong>Code generation</strong></p>
+<ul>
+  <li><strong>The LLM needs your project’s context:</strong> classes, functions, definitions, and coding style.</li>
+  <li><strong>Use your codebase as a knowledge base:</strong> RAG retrieves project-specific content for the LLM.</li>
+  <li><strong>Improves code generation and Q&amp;A:</strong> answers are tailored to your actual repository.</li>
+</ul>
+
+<p><strong>Company chatbots</strong></p>
+<ul>
+  <li><strong>Tailored to your company:</strong> every business has its own products, policies, and communication style.</li>
+  <li><strong>Uses your internal documents:</strong> manuals, support guides, and FAQs.</li>
+  <li><strong>Grounds answers in real context:</strong> reduces generic or incorrect answers.</li>
+</ul>
+
+<p><strong>Specialized knowledge: healthcare and legal</strong></p>
+<ul>
+  <li><strong>High-impact domains:</strong> legal and medical use cases.</li>
+  <li><strong>Uses specialized documents:</strong> case files, journals, and private data.</li>
+  <li><strong>Enables accurate, secured use:</strong> supports precision and privacy needs.</li>
+</ul>
+
+<p><strong>Web search</strong></p>
+<ul>
+  <li><strong>Search engines as retrievers:</strong> return websites for a given query.</li>
+  <li><strong>AI summarizes search results:</strong> presents key information in a skimmable format.</li>
+  <li><strong>RAG with the internet as a knowledge base:</strong> summaries powered by real-time retrieval.</li>
+</ul>
+
+<p><strong>Personalized RAG</strong></p>
+<ul>
+  <li>More software includes personal assistants: messaging apps, email clients, calendar events, and contacts.</li>
+  <li>These tools need context: more context leads to better results.</li>
+  <li>Your data is the knowledge base: texts, contacts, etc.</li>
+</ul>
+
+<h3>RAG architecture overview</h3>
+<p><strong>RAG architecture deep dive:</strong> in normal LLM use, a prompt goes straight to the LLM, which produces a response. A RAG system inserts a retriever between the prompt and the LLM: the retriever searches a knowledge base, returns relevant documents, and those documents are combined with the original prompt to form an augmented prompt. This adds some latency, but it leads to better responses.</p>
+<figure><img src="rag-02.jpg" alt="Diagram contrasting normal LLM use, prompt to LLM to response, with a RAG system where a retriever searches a knowledge base for relevant documents to build an augmented prompt, illustrated with Taylor Swift performing in Vancouver" loading="lazy" /><figcaption>The RAG architecture, from prompt to retriever, relevant documents, augmented prompt, and LLM response — from the course.</figcaption></figure>
+<p>The user sends a query via a prompt, and the retriever finds the most relevant documents. In the augmented prompt, the user query (“prompt”) and the relevant documents are consolidated and sent to the LLM for generating a response. Here, the retrieved information is that an international celebrity is in Vancouver, which helps answer the user’s query about why hotels are expensive in Vancouver this weekend.</p>
+
+<p><strong>Advantages of RAG</strong></p>
+<ul>
+  <li><strong>Injects missing knowledge:</strong> adds information not in the training data (e.g. policies and updates).</li>
+  <li><strong>Reduces hallucinations:</strong> grounds answers with relevant context.</li>
+  <li><strong>Keeps models up to date:</strong> reflects new information by updating the knowledge base.</li>
+  <li><strong>Enables source citation:</strong> includes sources for verifiable answers.</li>
+  <li><strong>Focuses the model on generation:</strong> the retriever finds facts, and the LLM writes responses.</li>
+</ul>
+
+<h3>Introduction to LLMs</h3>
+<p><strong>Neural networks</strong></p>
+<ul>
+  <li>A complex mathematical model of language.</li>
+  <li>Stores which words frequently appear together, in which order, and their contextual meaning.</li>
+  <li>Predicts the next word by processing the current state (current tokens), calculating probabilities, and selecting the next token, depending on randomness.</li>
+</ul>
+
+<p><strong>Auto-regressive</strong></p>
+<ul>
+  <li>Self-influencing.</li>
+  <li>New tokens make sense in the context of old ones.</li>
+  <li>Running the same prompt can lead to a different completion.</li>
+</ul>
+
+<p><strong>Why LLMs hallucinate</strong></p>
+<ul>
+  <li><strong>LLMs generate probable word sequences:</strong> LLMs just reproduce statistical patterns from their training data.</li>
+  <li><strong>Knowledge gaps cause inaccurate responses:</strong> responses can “sound right” but aren’t true.</li>
+</ul>
+
+<h3>Introduction to information retrieval</h3>
+<p>The retriever’s job is to work out what the prompt means and which documents in the knowledge base are similar to it. In the example below, the question is “How can I make New York style pizza at home?”, and documents such as “Pizza Basics”, “Sauce Secrets”, and “Cooking at Home” are scored by how similar they are to that question.</p>
+<figure><img src="rag-03.jpg" alt="Diagram of a retriever scoring knowledge base documents for the question How can I make New York style pizza at home, with Pizza Basics scoring 0.95, Cooking at Home 0.8, Sauce Secrets 0.7, and A History of NYC 0.6" loading="lazy" /><figcaption>How a retriever scores documents by similarity to the prompt, illustrated with a New York style pizza question — from the course.</figcaption></figure>
+<p>The retriever scores the documents based on the similarity between the text of the prompt and the text of the document.</p>
+
+<p><strong>Retriever trade-offs</strong></p>
+<ul>
+  <li><strong>Relevant vs. irrelevant:</strong> the retriever needs to return relevant documents and withhold irrelevant ones.</li>
+  <li><strong>Return every document?</strong> That means mountains of irrelevant documents, and it wastes the context window.</li>
+  <li><strong>Return the single highest-ranked document?</strong> That can miss valuable information.</li>
+  <li><strong>No perfect solution:</strong> the retriever usually doesn’t perfectly rank documents.</li>
+  <li><strong>Monitor and experiment:</strong> change the settings to find what works.</li>
+</ul>
+
+<p><strong>Key takeaway:</strong> RAG improves an already powerful LLM by retrieving relevant, trusted information from a knowledge base and adding it to the prompt, so the model can answer using private, specialized, or up-to-date information it was not trained on. The quality of the answer then depends on both sides of the system: a retriever that ranks documents well, and an LLM that generates a grounded response from what was retrieved.</p>
+
+<h2 id="module-2">Module 2: Information Retrieval and Search Foundations</h2>
+
+<h3>Introduction</h3>
+<p>Prompts are unstructured and conversational, while the documents that need to be retrieved are in a wide range of formats and designed for humans to read (for example, a company memo). Retrievers play a critical role in rapidly finding relevant documents despite the mess!</p>
+
+<h3>Retriever Architecture Overview</h3>
+<p>Hybrid search relies on the two search approaches and metadata filtering (for example, relevant for engineering rather than HR), and then returns the top_k most relevant documents.</p>
+
+<h3>Keyword Search</h3>
+<p>Keyword search looks for documents containing the exact words found in the prompt.</p>
+
+<h3>Keyword Search: TF-IDF</h3>
+<figure><img src="rag-04.jpg" alt="Bag-of-words scoring grid for the query 'Making pizza without a pizza oven', awarding +1 in red for each query word present in five documents, scored 5/5, 3/5, 1/5, 4/5 and 4/5" loading="lazy" /><figcaption>Bag-of-words scoring for “Making pizza without a pizza oven”: each document earns +1 for every query word it contains — from the course.</figcaption></figure>
+<p><strong>Bag-of-words approach:</strong> we award +1 for each keyword found in any document (once). Documents with the highest scores — that is, prompt keywords found in documents — are returned. One disadvantage is that it only considers presence and not frequency.</p>
+<figure><img src="rag-05.jpg" alt="Frequency-based scoring for the query 'pizza oven': Document 1 has pizza twice and oven once for 3 points, Document 2 has pizza once and oven three times for 4 points, while simple scoring gives both 2 points" loading="lazy" /><figcaption>Frequency-based scoring counts every occurrence of “pizza” and “oven”, separating documents that simple presence scoring tied at 2 points — from the course.</figcaption></figure>
+<p>A simple fix is <strong>frequency-based scoring</strong>. However, longer documents may contain keywords simply because they are longer.</p>
+<p><strong>Normalized TF scoring:</strong></p>
+<ul>
+  <li>Solution: normalize by document length.</li>
+  <li>Score: (number of keyword occurrences) / (total words in document).</li>
+</ul>
+<p><strong>TF-IDF:</strong> basic TF scoring treats all words equally, whether they are common filler words or rare, meaningful terms (whose presence is a much better indication of relevance). The solution is to weight documents using “inverse document frequency” (IDF).</p>
+<ul>
+  <li>Score: TF(word, doc) × log(total docs / docs containing word).</li>
+  <li><strong>TF</strong> measures how many times a word appears in a particular document.</li>
+  <li><strong>DF</strong> measures how many different documents contain a particular word.</li>
+</ul>
+<figure><img src="rag-06.jpg" alt="Three steps for IDF comparing 'pizza' in 5 of 100 documents with 'the' in all 100: count documents, flip to reward rare words (IDF 20 versus 1.0), then apply log (1.30 versus 0)" loading="lazy" /><figcaption>Building IDF in three steps: count documents, flip to reward rare words like “pizza” over common ones like “the”, then apply the log — from the course.</figcaption></figure>
+<ul>
+  <li>Step 1: Count how many documents contain a particular word.</li>
+  <li>Step 2: Flip (inverse) to reward rare words.</li>
+  <li>Step 3: Apply log.</li>
+</ul>
+<figure><img src="rag-07.jpg" alt="TF-IDF grid for five documents showing word weights: making 0.4, pizza 0.7, without 0.2, a 0.1 and oven 0.2, with rarer words scoring higher" loading="lazy" /><figcaption>The resulting TF-IDF weights: rarer, less common words like “pizza” (0.7) outweigh very common words like “a” (0.1) — from the course.</figcaption></figure>
+<p>Applied to the earlier example, each word now carries a different weight depending on how common it is across the documents. “Pizza”, appearing in only 2 of 5 documents, gets the highest weight (0.7), while very common words such as “a”, “without” and “oven” get much lower weights (0.1–0.2). A document’s score is built from the weights of the query words it contains, so matching a rare, meaningful term counts for more than matching filler words.</p>
+
+<h3>Keyword Search: BM25</h3>
+<p>TF-IDF is refined into BM25. The algorithm used in most retrievers is Best Matching 25.</p>
+<figure><img src="rag-08.jpg" alt="The BM25 formula: IDF multiplied by TF times (k1 + 1), divided by TF plus k1 times (1 minus b plus b times document length over average document length), with a note that BM25 was the 25th variant proposed by its creators" loading="lazy" /><figcaption>The BM25 scoring formula, combining IDF with term-frequency saturation and document-length normalization — from the course.</figcaption></figure>
+<p>BM25 (Best Matching 25) was named as the 25th variant in a series of scoring functions proposed by its creators. This gives the score for a single keyword; sum the scores across all keywords for the total relevance score for a document.</p>
+<p><strong>Advantages of BM25 over TF-IDF</strong></p>
+<ul>
+  <li><strong>1. Term frequency saturation:</strong> TF-IDF assumes that if a word appears twice as often, its importance doubles. BM25 uses term frequency saturation, meaning additional occurrences of a word provide diminishing returns. (Example: if “pizza” appears 10 times, the score is X. If it appears 20 times, the score might increase only to 1.3X instead of 2X.)</li>
+  <li><strong>2. Document length normalization:</strong> TF-IDF can penalize longer documents too aggressively or favour shorter documents. BM25 normalizes for document length, applying a more balanced penalty to longer documents. (Example: a document with 1,000 words containing “pizza” 10 times should not automatically rank much higher than a 200-word document containing “pizza” 5 times.)</li>
+</ul>
+<p>Overall advantage: BM25 generally provides more balanced and effective document ranking because it accounts for diminishing returns in term frequency and differences in document length.</p>
+<figure><img src="rag-09.jpg" alt="BM25 tunable parameters: k1 controls term frequency saturation, typically 1.2 to 2.0, and b controls length normalization, from 0 for no normalization to 1 for full normalization" loading="lazy" /><figcaption>BM25’s two tunable parameters, k<sub>1</sub> for term-frequency saturation and b for length normalization — from the course.</figcaption></figure>
+<p>The two parameters in the formula are tunable. <strong>k<sub>1</sub></strong> controls how much term frequency influences the score — typically between 1.2 and 2.0, with higher values increasing the impact of term frequency and lower values reducing it. <strong>b</strong> controls the degree of normalization for document length, from 0 (no normalization) to 1 (full normalization), balancing favouring shorter versus longer documents.</p>
+
+<h3>Semantic Search: Introduction</h3>
+<p>Semantic search looks for documents with similar meaning to the prompt (even without matching words). It is more flexible.</p>
+<p>In order to improve on lexical search, it is necessary to capture not only the presence of words, but their meaning. A keyword search cannot match synonyms like “happy” or “glad”. Also, it could incorrectly match different meanings, like “Python” as a programming language versus a snake.</p>
+<figure><img src="rag-10.jpg" alt="Semantic search flow: documents and the prompt both go through an embedding model into vector space, then documents are ranked by distance and the closest ones are returned" loading="lazy" /><figcaption>Semantic search in one picture: documents and prompt are embedded into the same vector space, then ranked by distance — from the course.</figcaption></figure>
+<p><strong>Semantic search vs keyword search:</strong></p>
+<ul>
+  <li>The prompt and documents each get a vector.</li>
+  <li>Vectors are compared to generate scores.</li>
+  <li>The main difference is how vectors are assigned: keyword search counts words; semantic search uses an embedding model.</li>
+</ul>
+<p><strong>Embedding models</strong> map tokens to a location in space. This location is represented by a vector. More dimensions means more room to form clusters and capture nuanced relationships. There are embedding models for words, sentences, and documents. Just like words, if vectors are closer together, the pieces of text have similar meaning.</p>
+<p><strong>Measuring vector distances:</strong></p>
+<ul>
+  <li><strong>Euclidean distance:</strong> measures how far apart two vectors are by drawing a straight line from one vector to another — the shortest possible distance between them.</li>
+  <li><strong>Cosine similarity:</strong> looks at the similarity in the direction of two vectors, regardless of whether they are close to one another in space. Example: vector A [10, 10] and vector B [100, 100] are not close to one another in space but point in the same direction. Cosine similarities range from 1 (same direction), 0 (perpendicular), to −1 (opposite direction).</li>
+  <li><strong>Dot product:</strong> measures the length of the projection of one vector onto another. Positive (same direction), 0 (perpendicular), and negative (opposite direction).</li>
+</ul>
+
+<h3>Semantic Search: Embedding Model Deep Dive</h3>
+<p><strong>Positive and negative examples in training:</strong> compile a large collection of these positive and negative pairs.</p>
+<ul>
+  <li>Positive pair: “Good Morning” and “Hello” should be embedded close together.</li>
+  <li>Negative pair: “Good Morning” and “That’s a noisy trombone” should not be embedded close together.</li>
+</ul>
+<p>After compiling these pairs, the next step is training. Start with initial random vectors in the embedding model. Then we do the <strong>contrastive training process</strong>: look at where each pair was placed in vector space, pull positive pairs as close as possible and push negative pairs as far as possible, and update the internal parameters based on scoring the positive and negative pairs. Repeat the process — embed → score with pairs → update the parameters — iteratively improving the model.</p>
+<p>In reality, every vector is simultaneously pushed and pulled in many directions.</p>
+
+<h3>Metadata Filtering</h3>
+<p>Metadata filtering uses rigid criteria to narrow down documents based on metadata like title, author, creation date, access privileges, and more. Metadata filtering does not perform retrieval; it narrows down results from other techniques based on user attributes, not query content.</p>
+<p>Examples:</p>
+<ul>
+  <li>For reading news, we can have <strong>subscription filtering</strong>. Filter: exclude all articles with metadata “subscription = paid” if the user has not taken a paid subscription to the news website.</li>
+  <li>Similarly, <strong>geographic filtering</strong>. Filter: include only articles with metadata “region = North America”.</li>
+</ul>
+<p>Advantages:</p>
+<ul>
+  <li>Simple to understand and debug.</li>
+  <li>Fast, optimized, mature, and reliable.</li>
+  <li>Enforces strict retrieval rules, matching exact filter criteria.</li>
+</ul>
+<p>Limitations:</p>
+<ul>
+  <li>Not true search.</li>
+  <li>Rigid, ignores content, and provides no way for ranking.</li>
+  <li>Useless alone.</li>
+</ul>
+<p>High-performing retrievers balance all three techniques based on project needs.</p>
+
+<h3>Hybrid Search</h3>
+<ul>
+  <li><strong>Metadata filtering:</strong> uses rigid criteria stored in document metadata to narrow down search results. Fast, easy, yes-no filter, but cannot be used alone.</li>
+  <li><strong>Keyword search:</strong> scores documents based on having the same keywords found in the prompt. Fast, performs especially well when keywords matter (like a product name or technical words), but relies on exact matches.</li>
+  <li><strong>Semantic search:</strong> scores and ranks documents based on having similar meaning to the prompt. Slower, computationally expensive, but more flexible.</li>
+</ul>
+<figure><img src="rag-11.jpg" alt="Hybrid search flow: the retriever runs keyword and semantic search in parallel, each returning 50 documents, applies a metadata filter to each list leaving 35 and 30 documents, then combines the lists into a single ranking" loading="lazy" /><figcaption>Hybrid search end to end: both searches return 50 documents, metadata filters trim each list, and the two lists combine into one ranking — from the course.</figcaption></figure>
+<p>The retriever receives the user prompt and performs a keyword search and a semantic search, and returns documents in each search. A metadata filter is applied to get the updated search results. Finally, the search results are combined to form a single ranking.</p>
+
+<h3>Reciprocal Rank Fusion</h3>
+<ul>
+  <li>Rewards documents for being highly ranked on each list.</li>
+  <li>Control the weight of keyword versus semantic ranking.</li>
+  <li>Score points equal to the reciprocal of the ranking: 1st = 1 point, 2nd = 0.5 points, etc.</li>
+</ul>
+<figure><img src="rag-12.jpg" alt="Reciprocal rank fusion formula: 1 over (k plus rank in list 1), plus 1 over (k plus rank in list 2), and so on up to list n" loading="lazy" /><figcaption>The reciprocal rank fusion formula, summing 1 / (k + rank) across every ranked list a document appears in — from the course.</figcaption></figure>
+<p>The formula adds up a document’s contribution from each list it appears in: 1 / (k + rank in list 1) + 1 / (k + rank in list 2) + … + 1 / (k + rank in list n). A document that ranks highly in both the keyword and semantic lists therefore collects points from both, which is how the two rankings merge into a single ordering.</p>
+<ul>
+  <li>When k = 0, the top-ranked document shoots to the top of the overall ranking. 1st vs 10th: 10x difference.</li>
+  <li>When k = 50, a single high rank does not dominate the overall ranking. 1st vs 10th: 1.2x difference.</li>
+  <li>Beta is another hyperparameter that can be tuned.</li>
+</ul>
+<figure><img src="rag-13.jpg" alt="Beta weighting semantic versus keyword search: beta 0.8 gives semantic search 80 percent and keyword search 20 percent, while beta 0.7 gives 70 percent and 30 percent" loading="lazy" /><figcaption>Beta sets the balance between the two searches — β = 0.8 weights semantic search at 80% and keyword search at 20% — from the course.</figcaption></figure>
+<p>Beta controls that balance directly: at β = 0.8 the combined ranking leans mostly on semantic search (80% semantic, 20% keyword), while β = 0.7 shifts some weight back to keyword search (70% semantic, 30% keyword). Tuning beta, like tuning k, is how you decide how much exact keyword matches should matter relative to meaning for a given project.</p>
+
+<h3>Evaluating Retrieval</h3>
+<p><strong>Retrieval quality metrics</strong> — common ingredients to most retriever quality metrics:</p>
+<ul>
+  <li><strong>The prompt:</strong> the specific prompt being evaluated.</li>
+  <li><strong>Ranked results:</strong> documents returned in rank order.</li>
+  <li><strong>Ground truth:</strong> all documents labelled as relevant or irrelevant.</li>
+</ul>
+
+<h3>Retrieval Metrics: Precision and Recall</h3>
+<figure><img src="rag-14.jpg" alt="Precision and recall definitions: precision is relevant retrieved divided by total retrieved, and recall is relevant retrieved divided by total relevant" loading="lazy" /><figcaption>Precision asks how many returned documents are relevant; recall asks how many relevant documents were returned — from the course.</figcaption></figure>
+<ul>
+  <li>Precision penalizes returning irrelevant documents.</li>
+  <li>Recall penalizes leaving out relevant documents.</li>
+  <li>100% precision and recall: rank relevant documents most highly and return only those.</li>
+</ul>
+<p><strong>Example: precision and recall</strong></p>
+<ul>
+  <li>Knowledge base: contains 10 relevant documents.</li>
+  <li>First run: retrieved 12 documents, out of which 8 were relevant.</li>
+  <li>Precision: 8 / 12 = 66% (out of 12 retrieved documents, 8 were relevant).</li>
+  <li>Recall: 8 / 10 = 80% (out of 10 relevant documents in the knowledge base, 8 were successfully retrieved).</li>
+</ul>
+<figure><img src="rag-15.jpg" alt="Mean Average Precision worked example: relevant documents at ranks 1, 4 and 5 give precisions 1.0, 0.5 and 0.6, summing to 2.1 and divided by 3 relevant documents for an average precision of 0.7" loading="lazy" /><figcaption>Mean Average Precision (MAP@K) rewards ranking relevant documents highly, averaging precision at each relevant rank — from the course.</figcaption></figure>
+<p><strong>Mean Average Precision:</strong> MAP@K evaluates average precision for relevant documents in the first K documents, and is built off a related metric called “average precision”. In the example, relevant documents sit at ranks 1, 4 and 5, with precision@K values of 1.0, 0.5 and 0.6. Sum the precisions for relevant documents only (1 + 0.5 + 0.6 = 2.1), then divide by the number of relevant documents (2.1 / 3 = 0.7) to get Average Precision (AP); for Mean Average Precision, average the AP value across many prompts. Because precision is measured at each relevant document’s rank, MAP rewards ranking relevant documents highly.</p>
+<figure><img src="rag-16.jpg" alt="Reciprocal rank measures the rank of the first relevant document: first relevant at rank 1 scores 1.0, at rank 2 scores 0.5, and at rank 4 scores 0.25, with Mean Reciprocal Rank averaging over many prompts" loading="lazy" /><figcaption>Reciprocal rank (1 / rank of the first relevant document), averaged over many prompts as Mean Reciprocal Rank (MRR) — from the course.</figcaption></figure>
+<p><strong>Reciprocal rank</strong> measures the rank of the first relevant document in the returned list: reciprocal rank = 1 / rank. A first relevant document at rank 1 scores 1.0, at rank 2 it scores 0.5, and at rank 4 it scores 0.25 — the later the first relevant document appears, the worse the reciprocal rank. Mean Reciprocal Rank (MRR) averages this over many prompts, so it captures how well the retriever performs at the very top of the ranking.</p>
+<figure><img src="rag-17.jpg" alt="How to use retriever metrics: recall or recall@K for finding relevant documents, precision and MAP for irrelevant documents and ranking, and Mean Reciprocal Rank for the top of the ranking, noting all metrics depend on ground truth" loading="lazy" /><figcaption>How to use retriever metrics — recall, precision/MAP and MRR each answer a different question, and all depend on ground truth — from the course.</figcaption></figure>
+<p><strong>How to use retriever metrics:</strong></p>
+<ul>
+  <li><strong>Recall or recall@K:</strong> the most cited metric; it captures the fundamental goal of finding relevant documents.</li>
+  <li><strong>Precision &amp; MAP:</strong> assess irrelevant documents and ranking effectiveness.</li>
+  <li><strong>Mean Reciprocal Rank:</strong> how well the model performs at the very top of the ranking.</li>
+</ul>
+<p>Metrics help evaluate retriever performance and check if adjustments improve results — but all metrics depend on having ground-truth relevant documents.</p>
+
+<p><strong>Key takeaway:</strong> A good retriever balances three techniques — keyword search (TF-IDF, refined into BM25), semantic search with embedding models, and metadata filtering — combining their rankings with reciprocal rank fusion and tunable weights like k and beta. Precision, recall, MAP and MRR then tell you whether that combination is actually working, provided you have ground-truth relevant documents to measure against.</p>
+
+<h2 id="module-3">Module 3: Information Retrieval with Vector Databases</h2>
+
+<h3>Vector Databases and the Scaling Problem</h3>
+<p>Vector databases are optimized for huge quantities of vector data, and they are almost synonymous with Retrieval Augmented Generation (RAG) systems.</p>
+<p>Basic vector search has a scaling challenge: with KNN (k-nearest neighbors), the number of distance calculations grows with the number of documents. With 1,000 documents, that is 1,000 distance calculations per search; with 1 billion documents, it is 1 billion distance calculations every time.</p>
+
+<h3>Approximate Nearest Neighbors (ANN)</h3>
+<ul>
+  <li>Approximate nearest neighbors algorithms (ANNs) are significantly faster than KNN.</li>
+  <li>They rely on additional data structures.</li>
+  <li>They are not guaranteed to find the absolute closest documents.</li>
+</ul>
+
+<h3>Proximity Graph and Navigable Small World</h3>
+<p>One such data structure is a proximity graph. In a Navigable Small World graph, distances are computed between all document vectors, one node is added to the graph for each document, and each node is connected to its nearest neighbors. Search can then traverse the graph by moving along edges between neighboring documents, instead of comparing the query against every document.</p>
+<figure><img src="rag-18.jpg" alt="Navigable Small World diagram: bullet points explain computing distances between all document vectors, adding one node per document, connecting each node to its nearest neighbors, and traversing the graph along edges, next to a network of connected nodes labeled Proximity Graph" loading="lazy" /><figcaption>Building a proximity graph for Navigable Small World search: one node per document, connected to its nearest neighbors — from the course.</figcaption></figure>
+<p>Searching that graph works by greedy navigation toward the query vector: from the current node, look at its connected neighbors and move to whichever one is closer to the query.</p>
+<figure><img src="rag-19.jpg" alt="Proximity graph of dark nodes connected by edges, with a highlighted blue current node, a red arrow moving to a neighboring node, and a dashed line from that neighbor toward a pink dot labeled Query Vector" loading="lazy" /><figcaption>Traversing the proximity graph: move from the current node to a neighbor that is closer to the query vector — from the course.</figcaption></figure>
+<ul>
+  <li><strong>Start at an initial node:</strong> select a starting point in the graph.</li>
+  <li><strong>Explore neighboring nodes:</strong> look at the nodes directly connected to the current node.</li>
+  <li><strong>Find a closer node:</strong> compare their distances to the query vector.</li>
+  <li><strong>Move to the closer node:</strong> navigate to the neighbor with the smallest distance.</li>
+  <li><strong>Repeat:</strong> continue until no neighboring node is closer to the query.</li>
+</ul>
+
+<h3>Hierarchical Navigable Small World (HNSW)</h3>
+<p>Hierarchical Navigable Small World (HNSW) enhances Navigable Small World by speeding up the early parts of the search. It relies on a hierarchical proximity graph: higher layers have fewer nodes with long-range connections for fast, coarse navigation across the graph, while lower layers have more nodes with short-range connections for fine-grained local search and final refinement. The bottom layer contains all points.</p>
+<figure><img src="rag-20.jpg" alt="HNSW structure diagram with four stacked graph layers, from Layer 3 at the top with few nodes and long-range connections down to Layer 0 at the bottom with all points densely connected, with a red search path starting at the entry point, descending layer by layer, and ending at the nearest neighbors found" loading="lazy" /><figcaption>HNSW structure: search starts at the top, sparse layer and greedily descends to the dense bottom layer to find the nearest neighbors — from the course.</figcaption></figure>
+<ul>
+  <li><strong>Step 1: Start at the top layer.</strong> Start at an entry-point node in the sparsest graph layer. This layer has relatively few nodes and helps navigate large distances quickly.</li>
+  <li><strong>Step 2: Move toward the query.</strong> Compare the current node's distance to the query with the distances of its connected neighbors. Move toward a closer neighbor.</li>
+  <li><strong>Step 3: Move down a layer.</strong> Once you cannot find a closer neighbor at the current layer, descend to the next layer, using the current node as your starting point.</li>
+  <li><strong>Step 4: Repeat navigation.</strong> Continue exploring increasingly dense graph layers to find more relevant candidates.</li>
+  <li><strong>Step 5: Search the bottom layer.</strong> Perform a more detailed search among neighboring candidates to identify the nearest vectors.</li>
+  <li><strong>Step 6: Return top K results.</strong> Return the top K nearest document embeddings to the query.</li>
+</ul>
+
+<h3>What a Vector Database Does</h3>
+<p>Weaviate is a popular open-source vector database.</p>
+<ul>
+  <li><strong>Designed for vector search:</strong> designed to store high-dimensional vectors and perform vector search using ANN algorithms.</li>
+  <li><strong>Outperform relational databases:</strong> relational databases perform vector search similarly to an inefficient vector search.</li>
+  <li><strong>Optimized for ANN search:</strong> designed to build HNSW indexes and compute vector distances. They scale well and operate quickly.</li>
+</ul>
+
+<h3>Typical Vector Database Operations</h3>
+<ul>
+  <li>Database setup</li>
+  <li>Load documents</li>
+  <li>Create sparse vectors for keyword search</li>
+  <li>Create dense vectors for semantic search</li>
+  <li>Create an HNSW index to power the ANN algorithm</li>
+  <li>Run searches!</li>
+</ul>
+
+<h3>Chunking: Why Chunk Documents?</h3>
+<ul>
+  <li>Token limits</li>
+  <li>Improved relevancy</li>
+  <li>The LLM is only sent relevant context</li>
+</ul>
+
+<h3>Balancing Chunk Size</h3>
+<p><strong>Too large (chapter-level chunks)</strong></p>
+<ul>
+  <li>Too many topics in one vector</li>
+  <li>Fill the LLM context window</li>
+</ul>
+<p><strong>Too small (word-level chunks)</strong></p>
+<ul>
+  <li>Loses surrounding context</li>
+  <li>Reduces search relevance</li>
+</ul>
+<p><strong>Just right (optimal chunks)</strong></p>
+<ul>
+  <li>Balance between capturing too much and too little</li>
+</ul>
+
+<h3>Fixed-Size and Overlapping Chunking</h3>
+<p><strong>Fixed-size chunking:</strong> Document → Chunking → Chunk 1 (characters 1–250 per chunk); Chunk 2 (characters 251–500 per chunk); and Chunk 3 (characters 501–750 per chunk); all the way to the end of the document.</p>
+<p><strong>Overlapping chunking</strong> (for example, 10% overlap): in the example below, 250-character chunks overlap by 25 characters, so Chunk 1 covers characters 1–250, Chunk 2 covers 226–475, and Chunk 3 covers 451–700.</p>
+<figure><img src="rag-21.jpg" alt="Diagram of overlapping chunks: Chunk 1 covers characters 1 to 250, Chunk 2 covers characters 226 to 475, and Chunk 3 covers characters 451 to 700, with a dashed box showing that chunks overlap by 25 characters" loading="lazy" /><figcaption>Overlapping chunking with a 25-character overlap between consecutive 250-character chunks — from the course.</figcaption></figure>
+<ul>
+  <li>Minimizes words being cut off from context.</li>
+  <li>Words in the middle of a chunk have context on each side; words on the ends are in two chunks.</li>
+  <li>Increases relevancy, uses more space.</li>
+</ul>
+
+<h3>Recursive Character Splitting</h3>
+<ul>
+  <li>Splitting text into chunks at a specified character, for example newlines.</li>
+  <li>Variable chunk size, but better accounts for document structure.</li>
+  <li>HTML documents: split at paragraph or header characters.</li>
+  <li>Python: chunk by function definitions.</li>
+</ul>
+
+<h3>Advanced Chunking: Semantic Chunking</h3>
+<p>Semantic chunking moves through the document sentence by sentence. The current chunk and the next sentence are converted to vectors and their cosine distance is calculated; if the distance is below a threshold, the sentence is added to the chunk, and when the distance crosses the threshold, a new chunk is started. In the example, the sentence about Canada's maple syrup forms one chunk, while the following sentences about mountains and landscapes form another.</p>
+<figure><img src="rag-22.jpg" alt="Semantic chunking steps: move through the document sentence by sentence, vectorize and compare by converting the chunk and next sentence to vectors and calculating cosine distance, check the threshold and add the sentence if below it, and split when different when the distance crosses the threshold, next to highlighted example sentences about Canada" loading="lazy" /><figcaption>Semantic chunking: sentences are grouped while their vectors stay close, and a new chunk starts when the distance crosses a threshold — from the course.</figcaption></figure>
+<p><strong>Pros:</strong></p>
+<ul>
+  <li>Follows the author's train of thought</li>
+  <li>Smarter chunk boundaries</li>
+  <li>Higher recall and precision</li>
+</ul>
+<p><strong>Cons:</strong></p>
+<ul>
+  <li>Chunking can be computationally expensive</li>
+  <li>Requires repeated vector calculations</li>
+</ul>
+
+<h3>Advanced Chunking: LLM-Based Chunking</h3>
+<p>Context can also be added, such as an app launch title, launch announcement, summary of key benefits of the product, and a list of supporters and contributors.</p>
+<ul>
+  <li>Prompt an LLM to create chunks from a document.</li>
+  <li>Include instructions on types of chunks, like keeping concepts together and adding breaks when a new topic starts.</li>
+  <li>Performs well, and is increasingly more economically viable.</li>
+  <li>Added context helps both search relevance and the LLM as it generates responses.</li>
+  <li>Costly pre-processing: the LLM adds context chunk by chunk.</li>
+  <li>Benefits: better search, no impact on speed.</li>
+</ul>
+
+<h3>Choosing a Chunking Approach</h3>
+<ul>
+  <li><strong>Fixed width and recursive character splitting:</strong> good defaults.</li>
+  <li><strong>Semantic and LLM chunking:</strong> can yield higher performance, but more complex. Experiment to see if it's worth it.</li>
+  <li><strong>Context-aware chunking:</strong> improves any chunking technique at some cost. A good “first improvement” to explore.</li>
+</ul>
+
+<h3>Query Parsing for Messy Prompts</h3>
+<p><strong>Query rewriting:</strong> use an LLM to rewrite the query before it's submitted to the retriever: Messy Prompt → Query Rewriter LLM → Optimized Prompt → Retriever.</p>
+<p><strong>Named Entity Recognition</strong> can also be used, for certain entities.</p>
+
+<h3>Hypothetical Document Embeddings (HyDE)</h3>
+<ul>
+  <li>Normally a retriever is matching prompts to documents.</li>
+  <li>HyDE means the retriever is matching documents to documents, where one is the “perfect” hypothetical one generated from the prompt.</li>
+  <li>It can provide performance improvements but adds latency and some cost.</li>
+</ul>
+<p>The flow is: an LLM writes a hypothetical document that answers the original prompt, that document is passed through an embedding model, and the resulting embedding vector is used to complete the search — so the search uses generated “hypothetical documents” that would be ideal search results.</p>
+<figure><img src="rag-23.jpg" alt="HyDE flow diagram: an original prompt about shoulder pain and numbness goes to an LLM, which writes a hypothetical document answering the prompt, which is passed to an embedding model whose embedding vector is used to complete the search" loading="lazy" /><figcaption>Hypothetical Document Embeddings (HyDE): the LLM writes an ideal hypothetical document, and its embedding is used for search — from the course.</figcaption></figure>
+
+<h3>Cross-Encoders and ColBERT</h3>
+<p>A cross-encoder takes a prompt and a document together rather than embedding them separately. Documents are concatenated with the prompt one by one and fed to the cross-encoder, which develops a deep contextual understanding of the interactions between the prompt and the document, and directly outputs a relevance score between 0 and 1.</p>
+<figure><img src="rag-24.jpg" alt="Cross-encoder diagram: a prompt and a document are concatenated and fed into a Cross-Encoder box, which outputs a relevance score between 0.00 and 1.00, with steps to concatenate document and prompt, feed to the cross-encoder, and generate the relevance score" loading="lazy" /><figcaption>How a cross-encoder works: prompt and document are concatenated, scored together, and given a relevance score from 0 to 1 — from the course.</figcaption></figure>
+<p>Because each prompt–document pair is scored on its own, the same prompt gets very different scores against different documents. In the example, for “Great places to eat in New York,” a Manhattan restaurants document scores 70%, a Brooklyn food document scores 85%, and an unrelated document about New York's subway system scores only 12%.</p>
+<figure><img src="rag-25.jpg" alt="Three cross-encoder examples for the prompt Great places to eat in New York: a Top 10 restaurants in Manhattan document scores a 70 percent match, a New York subway system document scores 12 percent, and a Brooklyn food scene document scores 85 percent" loading="lazy" /><figcaption>Cross-encoder match scores for one prompt against three documents: relevant food documents score 70% and 85%, while an unrelated subway document scores 12% — from the course.</figcaption></figure>
+
+<h3>Cross-Encoder Pros and Cons</h3>
+<p><strong>Pros</strong></p>
+<ul>
+  <li>Almost always provide better search results than a bi-encoder.</li>
+  <li>Great for improving the results of other search techniques.</li>
+</ul>
+<p><strong>Cons</strong></p>
+<ul>
+  <li>Scale terribly with millions or billions of documents.</li>
+  <li>Can't pre-process, since they run on prompt–document pairs.</li>
+  <li>Too inefficient to use as a default search technique.</li>
+</ul>
+
+<h3>ColBERT (Contextualized Late Interaction Over BERT)</h3>
+<p>ColBERT splits the difference between bi-encoders and cross-encoders: it generates document vectors ahead of time like a bi-encoder, but also captures deep text interactions like a cross-encoder. Rather than generating one vector for each prompt and document, each token is vectorized — one vector per token for both the prompt and the document. Scoring then finds the similarity between prompt and document tokens, with each prompt vector finding its most similar document vector, and finds the MaxSim score for the overall document.</p>
+<figure><img src="rag-26.jpg" alt="ColBERT diagram: prompt and document each go through an embedding model producing one vector per token, then scoring finds each prompt vector's most similar document vector, with notes that ColBERT splits the difference between bi-encoders and cross-encoders" loading="lazy" /><figcaption>ColBERT: one vector per token for prompt and document, scored by each prompt vector finding its most similar document vector — from the course.</figcaption></figure>
+<p><strong>Pros</strong></p>
+<ul>
+  <li>Scalability of a bi-encoder, with many of the rich interactions of a cross-encoder.</li>
+  <li>Reasonably fast; can still be used in real-time or close-to-real-time scenarios.</li>
+</ul>
+<p><strong>Cons</strong></p>
+<ul>
+  <li>Requires significant vector storage, because each token, rather than each document, needs a dense vector.</li>
+</ul>
+
+<h3>Key Takeaways: Bi-Encoders, Cross-Encoders, and ColBERT</h3>
+<ul>
+  <li><strong>Bi-encoders:</strong> reasonably good quality, great speed, minimal storage, default semantic search.</li>
+  <li><strong>Cross-encoders:</strong> best quality, extremely slow, minimal storage.</li>
+  <li><strong>ColBERT:</strong> nearly the quality of a cross-encoder, decent speed, significant vector storage.</li>
+</ul>
+<p><strong>Additional note:</strong> ColBERT and similar approaches are increasingly supported by vector databases.</p>
+
+<p><strong>Key takeaway:</strong> At scale, exact KNN search is too slow, so vector databases use ANN methods such as HNSW proximity graphs to search huge collections quickly, with chunking choices shaping what gets stored and retrieved in the first place. Query rewriting and HyDE can clean up messy prompts before retrieval, while cross-encoders and ColBERT trade speed, quality, and storage when re-ranking or scoring results more precisely.</p>
+
+<h2 id="module-4">Module 4: LLMs and Text Generation</h2>
+<p>This module focuses on the generation side of Retrieval Augmented Generation (RAG): how an LLM chooses its next token, how to choose and prompt a model, how to handle and evaluate hallucinations, and how agentic RAG and fine-tuning fit alongside retrieval.</p>
+
+<h3>LLM sampling strategies</h3>
+<p>At each step of generation, the model produces a probability distribution over possible next tokens. The shape of that distribution says something about how the model is behaving:</p>
+<ul>
+  <li><strong>Peaked distribution:</strong> the model is “confident” — most of the probability is concentrated on a small number of tokens.</li>
+  <li><strong>Flat distribution:</strong> the model is “uncertain” — the probability is spread more evenly across many tokens.</li>
+</ul>
+<p><strong>Greedy decoding</strong> is a sampling strategy that always selects the token with the highest probability at each step of text generation.</p>
+<ul>
+  <li>It is deterministic.</li>
+  <li>It can produce generic-sounding text.</li>
+  <li>It can get stuck in a loop.</li>
+  <li>It is useful in code completion or debugging.</li>
+</ul>
+<p><strong>Temperature</strong> is a parameter that changes the shape of the probability distribution generated by the LLM:</p>
+<ul>
+  <li><strong>Temperature 0:</strong> greedy decoding.</li>
+  <li><strong>Temperature 0.5:</strong> a more spiky distribution.</li>
+  <li><strong>Temperature 1:</strong> the original distribution.</li>
+  <li><strong>Temperature 1.2:</strong> a flatter, more “creative” distribution.</li>
+</ul>
+<p><strong>Advanced token sampling</strong> controls which tokens are even eligible to be picked:</p>
+<ul>
+  <li><strong>Top-K:</strong> picks only from the k most likely tokens, ignoring the rest. A top-K of 5 means only the 5 most likely tokens can be chosen.</li>
+  <li><strong>Top-P:</strong> picks from tokens whose cumulative probability is below some threshold. A top-P of 85% includes tokens until their probability is above 85%.</li>
+</ul>
+<p><strong>Top-K vs. top-P:</strong></p>
+<ul>
+  <li>Top-P is more dynamic than top-K.</li>
+  <li>Top-K includes the same number of tokens regardless of the shape of the distribution.</li>
+  <li>Top-P includes more or fewer tokens depending on how “certain” the model is.</li>
+</ul>
+<p><strong>Repetition penalties</strong> reduce the probability of already used tokens, discouraging repetition. They help prevent loops (“I think”, “I think”), redundant sentence patterns, and overuse of specific words.</p>
+<p><strong>Logit biases</strong> allow direct manipulation of token probabilities by adding or subtracting values from the model’s raw calculated probabilities. Biases can filter profanity and boost categories in a classifier in an LLM.</p>
+
+<h3>Choosing your LLM</h3>
+<p><strong>Important LLM characteristics</strong> to weigh when choosing a model include:</p>
+<ul>
+  <li><strong>Model size:</strong> small models are roughly 1–10 billion parameters, while large models are 100–500 billion parameters and beyond. Large models can be more capable, and are always more expensive.</li>
+  <li><strong>Cost:</strong> a fixed cost per million tokens, sometimes different for input versus output. New and larger models usually cost more.</li>
+  <li><strong>Context window:</strong> the maximum number of tokens an LLM can process, across both prompt and completion. You still pay per token.</li>
+  <li><strong>Latency and speed:</strong> time to first token, and tokens per second.</li>
+  <li><strong>Training cutoff date:</strong> the last point in time in the model’s training data. Later is usually preferable.</li>
+</ul>
+<p><strong>LLM quality metrics</strong> are harder to pin down. There are many types of quality (math problems, generating text, coding), many benchmarks that try to measure quality, and no single authoritative list. Benchmarks fall into three categories: automated, human-scoring, and LLM as a judge.</p>
+<p><strong>Automated benchmarks</strong> are evaluated with code. A common format is multiple-choice tests on various subjects — for example, MMLU covers 57 subjects from STEM to the humanities. Many automated benchmarks exist for a wide variety of domains.</p>
+<p><strong>Human-evaluated benchmarks</strong> have anonymous LLMs respond to a prompt, and humans choose the preferred response. They use the Elo algorithm to create comparative leaderboards — for example, LLM Arena is a popular host of human-graded rankings. They capture nuanced quality factors that automated benchmarks miss.</p>
+<p><strong>LLM-as-a-judge benchmarks</strong> have one LLM rate another’s responses against reference answers, producing a “win rate” for comparing LLM performance. The upside is that this is a cheap and flexible evaluation method; the downside is that judges prefer their own model family (bias).</p>
+<p><strong>Good benchmark qualities</strong> to look for:</p>
+<ul>
+  <li>Relevant to your project.</li>
+  <li>Difficult enough to help distinguish between high- and low-performing models.</li>
+  <li>Reproducible, with stable outcomes between test runs and verifiable results.</li>
+  <li>Aligned with real-world performance.</li>
+  <li>Look out for data contamination.</li>
+</ul>
+
+<h3>Prompt engineering: building your augmented prompt</h3>
+<p><strong>Messages format.</strong> Each message has content and a role:</p>
+<ul>
+  <li><strong>Content:</strong> the text of the message.</li>
+  <li><strong>Role:</strong> either “system”, “user”, or “assistant”. System provides high-level instructions to influence LLM behaviour, including the desired tone and the procedures the LLM should follow; user records prompts sent by users; and assistant records responses previously generated by the LLM.</li>
+</ul>
+
+<h3>Prompt engineering: advanced techniques</h3>
+<p><strong>In-context learning</strong> means including example question–response pairs within your prompt to help the LLM learn a structure and tone to respond in.</p>
+<p><strong>Encouraging reasoning (chain of thought)</strong> means encouraging the LLM to reason through prompts step by step — telling the LLM to “think aloud” about how to approach the problem before providing a final answer.</p>
+<p><strong>Reasoning models</strong> use reasoning tokens that boost accuracy but add cost. These models run slower and are more expensive, but they can be worth it in RAG for better relevance and integration.</p>
+
+<h3>Handling hallucinations</h3>
+<figure><img src="rag-27.jpg" alt="RAG flow diagram where the user asks about student discounts, the retrieved information only mentions senior and new-customer discounts of 10%, and the LLM nevertheless answers that students also get 10% off, with a caption reading 'The LLM just made it up!'" loading="lazy" /><figcaption>A hallucination example: the retrieved documents only mention senior and new-customer discounts, yet the LLM invents a student discount — from the course.</figcaption></figure>
+<p>In this example, the retriever finds information about senior and new-customer discounts, but nothing about students. The LLM still answers confidently that students get 10% off — it has filled the gap with something plausible rather than sticking to what was retrieved. That is the pattern to watch for: a fluent, helpful-sounding answer that goes beyond the source material.</p>
+<p><strong>Why do LLMs hallucinate?</strong></p>
+<ul>
+  <li>LLMs produce probable text sequences.</li>
+  <li>Probable text is not always accurate, and LLMs can’t tell the difference.</li>
+</ul>
+<p><strong>Why hallucinations matter:</strong></p>
+<ul>
+  <li><strong>Inaccurate information:</strong> bad on its own.</li>
+  <li><strong>Hard to detect:</strong> it sounds more plausible than nonsense.</li>
+  <li><strong>They erode trust:</strong> occasional hallucinations detract even from mostly accurate systems.</li>
+  <li><strong>RAG can help:</strong> it helps ground responses in retrieved information, but hallucinations are still possible.</li>
+</ul>
+<p><strong>Self-consistency methods</strong> repeatedly generate responses to the same prompt and confirm consistency, since factual inconsistencies can indicate hallucinations. In practice, they are costly and unreliable.</p>
+<p><strong>Citation generation:</strong> instruct the LLM to cite sources after each sentence or paragraph. This increases the likelihood of grounding and makes human verification easier — although LLMs can just hallucinate citations.</p>
+<p><strong>ContextCite</strong> measures how well a response is grounded in a set of source materials. The model processes the response sentence by sentence and attributes sentences in the response to retrieved documents, then tags sentences with supporting documents. It can be used to generate citations or as part of evaluation.</p>
+<figure><img src="rag-28.jpg" alt="Slide titled 'Evaluating Citation Quality in LLMs' describing the ALCE benchmark, which uses pre-assembled knowledge bases and sample questions to test RAG responses, and three key metrics: fluency, correctness, and citation quality" loading="lazy" /><figcaption>The ALCE benchmark evaluates RAG responses on fluency, correctness, and citation quality — from the course.</figcaption></figure>
+<p>Citations also need to be evaluated, not just produced. The ALCE benchmark uses pre-assembled knowledge bases with sample questions, tests RAG system responses on prepared prompts, and evaluates those responses across three metrics: fluency (how clear and well-written the generated text is), correctness (how factually accurate the generated content is), and citation quality (how well citations align with the correct sources).</p>
+
+<h3>Evaluating your LLM’s performance</h3>
+<p>LLM metrics should focus on the LLM’s role — that is, constructing the response.</p>
+<p><strong>LLM responsibilities:</strong> assume the retriever finds relevant information, possibly with a few irrelevant documents. The LLM should respond clearly, incorporate relevant information, cite sources, and ignore irrelevant information. These responsibilities are somewhat subjective, so LLM evals usually use other LLMs, such as those found in the RAGAS library.</p>
+<p><strong>RAGAS library — response relevancy</strong> measures whether the response is relevant to the user prompt, regardless of accuracy:</p>
+<ul>
+  <li>An evaluator LLM generates several “sample prompts” that could have led to that response.</li>
+  <li>The original and sample prompts are embedded to vectors, and cosine similarity is calculated.</li>
+  <li>The similarity scores are averaged for the final relevance measure.</li>
+  <li>It doesn’t check whether the information is factual — only whether you can “work backwards” from the generated response to the original user prompt.</li>
+</ul>
+<p><strong>RAGAS library — faithfulness</strong> measures whether the response is consistent with the retrieved information:</p>
+<ul>
+  <li>An LLM identifies all factual claims in the response.</li>
+  <li>More LLM calls determine whether those claims are factually supported by the retrieved information.</li>
+  <li>The percentage of supported claims is the “faithfulness”.</li>
+</ul>
+<p><strong>Other RAGAS metrics</strong> capture noise sensitivity, citations, and more. All of these metrics rely on LLM-as-a-judge at some point, since the LLM’s role is complex.</p>
+<p><strong>Measuring LLM performance indirectly:</strong></p>
+<ul>
+  <li>Measure LLM performance by measuring overall system performance.</li>
+  <li>Collect system-wide feedback (for example, thumbs up/down) and A/B test changes to the LLM.</li>
+  <li>It is important to isolate changes to the LLM, to ensure you are capturing the impact of only those changes.</li>
+</ul>
+
+<h3>Agentic RAG</h3>
+<figure><img src="rag-29.jpg" alt="Diagram of an example agentic RAG system: a router LLM decides whether a user prompt goes to the knowledge base and retriever or straight to an LLM, an evaluator LLM checks the relevant documents, and an augmented prompt goes to an LLM plus a citation LLM to produce the response" loading="lazy" /><figcaption>An example agentic RAG system, with a router LLM, an evaluator LLM, and a citation LLM — from the course.</figcaption></figure>
+<p>In this example, a router LLM first decides whether the user prompt needs retrieval at all. If it does, the retriever pulls relevant documents from the knowledge base, an evaluator LLM checks them, and the augmented prompt goes to an LLM plus a citation LLM before the response is produced; if it does not, the prompt goes straight to an LLM. Paths can be sequential (linear) or conditional workflows.</p>
+
+<h3>RAG vs. Fine-Tuning</h3>
+<p>The core idea of fine-tuning is to retrain an LLM with your own data to update its internal parameters, done through supervised fine-tuning (SFT).</p>
+<ul>
+  <li>SFT retrains the model with labeled examples.</li>
+  <li>Instruction tuning teaches task-following behaviour.</li>
+  <li>You feed in instructions, compare the output to correct answers, and then use those results to adjust the internal parameters.</li>
+</ul>
+<figure><img src="rag-30.jpg" alt="Fine-tuning example comparing before and after responses to the same input about joint pain, skin rash, and sun sensitivity: before fine-tuning the model dismisses the symptoms, and after fine-tuning it suggests autoimmune conditions like systemic lupus erythematosus and recommends medical evaluation" loading="lazy" /><figcaption>A fine-tuning example: the same symptom input gets a dismissive answer before fine-tuning and a more appropriate, domain-specific answer after — from the course.</figcaption></figure>
+<p>The same input — joint pain, skin rash, and sun sensitivity — gets very different outputs before and after fine-tuning. Before, the model waves the symptoms away as common and suggests better sunscreen; after, it recognises that the symptom combination may suggest autoimmune conditions like systemic lupus erythematosus (SLE) and says the symptoms warrant medical evaluation for proper assessment. Fine-tuning has changed how the model responds within that domain.</p>
+<p><strong>When can fine-tuning work well?</strong></p>
+<ul>
+  <li>Providing an initial medical diagnosis.</li>
+  <li>Summarizing legal briefs.</li>
+  <li>Small models can be fine-tuned for narrow tasks in agent systems.</li>
+  <li>Performance improves in the target domain but can decrease in others — fine-tuning only optimizes for the target domain.</li>
+  <li>Fine-tuning does not teach new facts well. It mostly changes how a model talks, not what it knows.</li>
+</ul>
+<figure><img src="rag-31.jpg" alt="Comparison of RAG and fine-tuning: RAG is best when the LLM needs new information and context can be injected into the prompt, while fine-tuning is best for task or domain specialization and one clear, focused task; RAG is best for knowledge injection and fine-tuning is best for domain adaptation" loading="lazy" /><figcaption>RAG is best for knowledge injection, while fine-tuning is best for domain adaptation — from the course.</figcaption></figure>
+<p>The choice comes down to what the model is missing. RAG is best when the LLM needs new information, because you can inject context into the prompt and the model will use it — RAG is best for knowledge injection. Fine-tuning is best for task or domain specialization, and is ideal for one clear, focused task — fine-tuning is best for domain adaptation.</p>
+
+<p><strong>Key takeaway:</strong> In a RAG system, the LLM’s job is to turn retrieved information into a clear, faithful, well-cited response, and choices like sampling strategy, model selection, and prompt design all shape how well it does that. Hallucinations remain possible even with retrieval, so grounding, citations, and evaluation matter as much as generation itself. Use RAG to inject new knowledge, and fine-tuning to adapt a model to a focused task or domain.</p>
+
+<h2 id="module-5">Module 5: RAG Systems in Production</h2>
+
+<h3>What makes production challenging?</h3>
+<p><strong>Scaling performance:</strong></p>
+<ul>
+<li>More traffic increases latency and load.</li>
+<li>More requests mean higher memory and compute costs.</li>
+<li>Scaling while keeping performance high is hard.</li>
+</ul>
+<p><strong>Unpredictability of prompts:</strong> Users are creative and unpredictable.</p>
+<p><strong>Messy real-world data:</strong></p>
+<ul>
+<li>Data is frequently fragmented, messy, or missing metadata.</li>
+<li>Much of it isn't text-based; it's in images, PDFs, or slide decks.</li>
+<li>Accessing this data requires extraction tools for your knowledge base.</li>
+</ul>
+<p><strong>Security and privacy:</strong> Private by design: many RAG systems are deployed to safely handle proprietary or sensitive data. Ensuring privacy while allowing authorized access is essential.</p>
+<p><strong>The "Eat Rocks" case:</strong></p>
+<ul>
+<li>Mistakes in production can be costly.</li>
+<li>Errors in production affect reputation and finances.</li>
+<li>These issues happen across industries, not just at Google.</li>
+</ul>
+
+<h3>Implementing RAG evaluation strategies</h3>
+<p><strong>Key metrics</strong></p>
+<ul>
+<li><strong>Software performance metrics:</strong> Track latency, throughput, memory, and compute usage.</li>
+<li><strong>Quality metrics:</strong> Measure user satisfaction and system output quality.</li>
+</ul>
+<p><strong>How to track</strong></p>
+<ul>
+<li><strong>Aggregate statistics:</strong> Track trends and identify regressions over time.</li>
+<li><strong>Detailed logs:</strong> Trace individual prompts through your pipeline.</li>
+<li><strong>Experimentation:</strong> A/B test changes and run secure experiments.</li>
+</ul>
+<figure><img src="rag-32.jpg" alt="Evaluation matrix with scope (component or system) as rows and evaluator type (code based, LLM as a judge, or human feedback) as columns, showing examples such as retriever latency, context quality, token usage, and citation accuracy" loading="lazy" /><figcaption>Evaluation can be scoped to a component or to the whole system, and done with code, an LLM judge, or human feedback — from the course.</figcaption></figure>
+<ul>
+<li><strong>Component:</strong> Individual parts of your RAG system. Shows you where and why problems occur. Latency (retriever only).</li>
+<li><strong>System:</strong> Overall end-to-end performance. Shows you what problems exist. Latency (end-to-end).</li>
+</ul>
+<p><strong>Code-based evaluators</strong></p>
+<ul>
+<li>Cheapest, simplest, most straightforward.</li>
+<li>Recording prompts per second.</li>
+<li>Unit tests for valid JSON output.</li>
+<li>Nearly free to run.</li>
+</ul>
+<p><strong>Human feedback</strong></p>
+<ul>
+<li>Most costly, but captures what code misses.</li>
+<li>Thumbs up/down ratings.</li>
+<li>Detailed text feedback.</li>
+<li>Pre-compiled test datasets.</li>
+<li>Manual quality assessments.</li>
+</ul>
+<p><strong>LLM-as-a-judge</strong></p>
+<ul>
+<li>Splits the difference between cost and complexity.</li>
+<li>Can judge if retrieved docs are relevant to the prompt.</li>
+<li>More flexible than code-based and cheaper than human feedback.</li>
+<li>Needs clear rubrics and works best with labels like "relevant" or "irrelevant".</li>
+</ul>
+<p>The two families of metrics sit side by side: software performance on one side, and quality on the other. For quality, the diagram separates retriever measures, such as recall and precision on a human-annotated dataset, from LLM measures in RAGAS, such as response relevancy, citation quality, and noise filtering.</p>
+<figure><img src="rag-33.jpg" alt="Software performance metrics (latency, throughput, memory usage, tokens per second) alongside quality metrics (human annotation, LLM as a judge, thumbs up/down, response quality, retriever recall and precision, and RAGAS measures)" loading="lazy" /><figcaption>Software performance metrics versus quality metrics, including retriever and LLM (RAGAS) measures — from the course.</figcaption></figure>
+
+<h3>Logging, monitoring, and observability</h3>
+<p><strong>LLM observability platforms</strong></p>
+<p>Characteristics:</p>
+<ul>
+<li>Capture system-wide and component-level metrics.</li>
+<li>Help log system traffic.</li>
+<li>Enable experimentation with new system settings.</li>
+<li>Example: Phoenix by Arize is an open-source observability and evaluation platform.</li>
+</ul>
+<p><strong>Traces</strong></p>
+<p>A trace follows a prompt's path through the entire RAG pipeline. Information shown:</p>
+<ul>
+<li>Initial text prompt</li>
+<li>Query sent to retriever</li>
+<li>Chunks returned by retriever</li>
+<li>Processing by reranker</li>
+<li>Final prompt to language model</li>
+<li>Generated response</li>
+<li>Latency</li>
+</ul>
+<p>Traces are useful for understanding how each step affects a prompt's ultimate performance.</p>
+<p><strong>Evaluation integration:</strong> It integrates with the RAGAS library.</p>
+<p><strong>Try prompts, run experiments, build reports</strong></p>
+<ul>
+<li>Interactively try out prompts on your system.</li>
+<li>A/B test changes to see how they affect system performance.</li>
+<li>Generate regular reports of key system metrics.</li>
+</ul>
+<p>Phoenix by Arize is not a great tool for compute and memory usage of vector databases.</p>
+<p><strong>Other monitoring tools:</strong></p>
+<ul>
+<li>Arize and other LLM observability platforms aren't the tool for all your monitoring and evaluation needs.</li>
+<li>Use other classic monitoring and observability tools to fill these gaps.</li>
+<li>Examples include Datadog and Grafana.</li>
+</ul>
+<p>Together, this creates a loop for iteratively improving your RAG system: observe traffic, evaluate performance, and experiment with changes. A good observability pipeline leads to a flywheel of system improvement, helping you identify bugs in production traffic and tune the system to how it's actually used.</p>
+<figure><img src="rag-34.jpg" alt="Iteratively improving your RAG system: a cycle of observe traffic, evaluate performance, and experiment with changes" loading="lazy" /><figcaption>The observability flywheel: observe traffic, evaluate performance, then experiment with changes — from the course.</figcaption></figure>
+
+<h3>Customized evaluation</h3>
+<p><strong>Custom datasets</strong></p>
+<ul>
+<li>A collection of previously received prompts and information on its journey through your system.</li>
+<li>Great deal of flexibility on what data to store (prompts, retrieved documents before and after reranking, etc.).</li>
+<li>What you store determines what evaluation you can run.</li>
+<li>Prompts and responses are good defaults for system-wide evals.</li>
+<li>For detailed evaluation, collect more data from each component.</li>
+<li>Datasets can easily get massive!</li>
+</ul>
+<p>An example analysis shows why this matters: response quality can look strong for some topics, such as refunds, while a topic such as product delays lags behind. Drilling into that topic then reveals component problems, such as low context precision and answer relevance, and too few chunks retrieved.</p>
+<figure><img src="rag-35.jpg" alt="Example analysis showing response quality by topic, with product delays lowest, leading to component performance measures such as context precision, answer relevance, faithfulness, and chunks retrieved" loading="lazy" /><figcaption>Example analysis: a weak topic leads to a component-level diagnosis of what is going wrong — from the course.</figcaption></figure>
+<p><strong>Visualizing data:</strong></p>
+<ul>
+<li>Seeing high-level trends.</li>
+<li>Clustering tools allow you to identify trends in how your system is used and evaluate each cluster individually (e.g. high-level topics customers are asking about, like product launches or troubleshooting questions).</li>
+</ul>
+
+<h3>Quantization</h3>
+<figure><img src="rag-36.jpg" alt="Quantization before and after: larger LLMs and vector embedding sizes with higher memory and compute cost, versus smaller, faster, cheaper models with minimal loss in quality or retrieval relevance" loading="lazy" /><figcaption>Quantization trades a small amount of quality for much smaller, faster, cheaper models and vectors — from the course.</figcaption></figure>
+<p>Shrinking in size with some loss in quality as a trade-off. Huge memory and performance gains.</p>
+<p><strong>LLM quantization:</strong></p>
+<ul>
+<li>A typical LLM has 16-bit parameters.</li>
+<li>Models have 1 billion to 1 trillion parameters, meaning huge amounts of memory.</li>
+<li>Quantized models compress parameters to 8-bit or 4-bit equivalents, shrinking the memory footprint.</li>
+</ul>
+<p>The process itself is simple: find the minimum and maximum values, divide that range into sections, assign each value an integer, and store the minimum and section size so values can be recovered. In the example, 32-bit floats [0.0, 0.5, 1.0, 2.0] become the 8-bit quantized vector [0, 64, 128, 255].</p>
+<figure><img src="rag-37.jpg" alt="The quantization process converting 32-bit floats to 8-bit integers by finding min and max values, dividing the range into 256 sections, assigning integers, and storing the min value and section size" loading="lazy" /><figcaption>The four steps of quantization, from 32-bit floats to an 8-bit quantized vector — from the course.</figcaption></figure>
+<p>The payoff is that 8-bit integer quantization delivers remarkable performance despite the simple approach. Embedding models lose only a few percentage points in recall@K benchmarks, and LLMs show minor performance drops in standard benchmarks, while storage and model size shrink a lot.</p>
+<figure><img src="rag-38.jpg" alt="Quantization performance bars showing quantized embedding models keeping most of their recall at 10 while using far less storage, and quantized LLMs keeping most of their benchmark score at far smaller model size" loading="lazy" /><figcaption>Quantized embeddings and LLMs keep most of their performance at a fraction of the storage and model size — from the course.</figcaption></figure>
+<p><strong>1-bit quantized embedding models</strong></p>
+<ul>
+<li>Compress model size by 32x.</li>
+<li>Each value is either 0 or 1.</li>
+<li>Performance can drop noticeably.</li>
+<li>Fast 1-bit retrieval + full-precision re-ranking.</li>
+</ul>
+<p>A related idea is Matryoshka quantization, where dimensions are ordered so the early ones contain the most differentiating information. That lets you choose your vector size, for example using only the first 100 dimensions for quick retrieval, or starting with a short vector for quick search and then bringing in the full vector for precise reranking.</p>
+<figure><img src="rag-39.jpg" alt="Matryoshka quantization illustrated with nesting dolls, showing how to choose your vector size, dimensions sorted by information, and flexible retrieval approaches" loading="lazy" /><figcaption>Matryoshka quantization lets you retrieve with a short vector first, then rerank with the full vector — from the course.</figcaption></figure>
+
+<h3>Cost vs Response Quality</h3>
+<p>Optimizing LLM costs starts with smaller models and smaller prompts. Smaller models can mean a smaller core model, smaller models in agentic components, quantized models, or a small model fine-tuned to one specific task. Smaller prompts can mean retrieving fewer documents by reducing top_k, and using system prompts to encourage shorter responses or setting a token limit.</p>
+<figure><img src="rag-40.jpg" alt="Optimizing LLM costs with smaller models and smaller prompts, including retrieving fewer documents and encouraging shorter responses" loading="lazy" /><figcaption>Two levers for optimizing LLM costs: smaller models and smaller prompts — from the course.</figcaption></figure>
+<p><strong>Host models on dedicated endpoints</strong></p>
+<ul>
+<li><strong>Cloud providers:</strong> together.ai, AWS, Google Cloud.</li>
+<li><strong>Dedicated endpoint:</strong> Providers set aside endpoints that only serve your application's traffic.</li>
+<li><strong>Pay per hour for GPUs:</strong> Pay hourly for GPUs instead of per-token pricing from an API endpoint.</li>
+</ul>
+<p>Vector database costs follow the storage hierarchy: RAM is fastest and most expensive, disk memory (SSD) is somewhat fast and cheaper, and cloud object storage is much slower and much cheaper. So the key principles are to store the HNSW index in RAM for fast retrieval, move rarely accessed vectors to SSD/disk, and keep document contents in object storage.</p>
+<figure><img src="rag-41.jpg" alt="Vector database cost reduction across RAM, disk memory, and cloud object storage, with key principles for where to store the HNSW index, rarely accessed vectors, and document contents" loading="lazy" /><figcaption>Vector database cost reduction: match each kind of data to the right storage tier — from the course.</figcaption></figure>
+<p>Multi-tenancy makes that movement efficient. Documents are divided by the user they belong to, each tenant has their own HNSW index, and tenant data can be moved dynamically to RAM or slow storage. On-demand data loading brings tenant data into RAM only when needed, and time zone optimization moves tenant data into faster storage only during the daytime in their region.</p>
+<figure><img src="rag-42.jpg" alt="Multi-tenancy with on-demand data loading and time zone optimization, making it more efficient to move data in and out of expensive memory" loading="lazy" /><figcaption>Multi-tenancy, on-demand loading, and time zone optimization reduce expensive-memory costs — from the course.</figcaption></figure>
+
+<h3>Latency vs Response Quality</h3>
+<p><strong>Why latency matters</strong></p>
+<ul>
+<li><strong>E-commerce, customer service bot:</strong> Speed priority: very high. Quality priority: medium.</li>
+<li><strong>Medical diagnosis, rare disease identification:</strong> Speed priority: lower. Quality priority: very high.</li>
+</ul>
+<p>The main latency culprit is the transformer. In a breakdown of a RAG pipeline, LLM generation dominates query processing and retrieval, because most latency comes from transformers and LLM calls are the main bottleneck, while retrieval and databases are fast.</p>
+<figure><img src="rag-43.jpg" alt="Latency culprit: a breakdown of a RAG pipeline showing query processing and retrieval as small segments and LLM generation as by far the largest" loading="lazy" /><figcaption>Most RAG latency comes from LLM generation, not retrieval — from the course.</figcaption></figure>
+<p><strong>LLM latency techniques:</strong></p>
+<ul>
+<li><strong>Smaller or quantized LLM:</strong> Always faster on the same hardware.</li>
+<li><strong>Router LLM:</strong> Skip unnecessary steps that increase latency. Its job is to look at the prompt and decide whether a smaller or larger LLM is the right tool for the job. If a query requires complex reasoning, it can be routed to a larger and more powerful model. Meanwhile, simple queries can be routed to smaller and faster models. This helps keep latency down for simpler prompts, while allowing latency to increase only for the more complex prompts that require it.</li>
+<li><strong>Caching:</strong>
+<ul>
+<li>Direct caching: Return cached responses immediately when close matches are found, skipping the slow generation step entirely.</li>
+<li>Personalized caching: Feed cached response and user prompt to a small, fast LLM to make adjustments for better relevance.</li>
+</ul>
+</li>
+</ul>
+<p><strong>Retrieval latency</strong></p>
+<ul>
+<li><strong>Quantized embeddings:</strong> Use binary/low-bit quantized vectors.</li>
+<li><strong>Database sharding:</strong> Split large indexes across instances.</li>
+<li><strong>Leverage provider tools:</strong> Most platforms support these features.</li>
+</ul>
+
+<h3>Security</h3>
+<p><strong>Knowledge base leakage</strong></p>
+<p>A well-worded prompt could directly convince an LLM to directly quote information in the retrieved chunks from your knowledge base.</p>
+<p>Solutions:</p>
+<ul>
+<li>Authenticate users appropriately for information access.</li>
+</ul>
+<p><strong>Data tenant separation</strong></p>
+<ul>
+<li><strong>Separate tenant:</strong> Each user accesses only their authorized database.</li>
+<li><strong>Single database:</strong> All documents in one place with metadata filtering.</li>
+</ul>
+<p><strong>LLM data leakage</strong></p>
+<p>Depending on the security level of the information in the knowledge base, when the LLM is generating a response based on the augmented prompt, this may not be a tolerable risk.</p>
+<p>Solution:</p>
+<ul>
+<li>You can choose to run a RAG system entirely locally on premises.</li>
+</ul>
+<p><strong>Database hacking risks</strong></p>
+<ul>
+<li>Knowledge bases can be directly hacked like traditional databases.</li>
+<li>Traditional databases defend with encryption.</li>
+<li>Even if hackers access the database, encrypted data remains protected.</li>
+</ul>
+<p>Vector databases add their own challenges, though. Vectors must be stored in decrypted memory for the ANN algorithm to function, while text chunks can be encrypted if needed and decrypted later for prompt building. That means balancing security and complexity, since added protection may increase latency.</p>
+<figure><img src="rag-44.jpg" alt="Vector database challenges: storing vectors in decrypted memory for the ANN algorithm, encrypting text chunks if needed, and balancing security and complexity" loading="lazy" /><figcaption>Vector database security challenges, from decrypted vectors to the security–latency trade-off — from the course.</figcaption></figure>
+<p><strong>Vector reconstruction risk</strong></p>
+<ul>
+<li>Recent research shows text reconstruction from dense vectors is possible.</li>
+<li>Hackers could reconstruct original text from unencrypted vectors.</li>
+</ul>
+<p>Mitigation techniques:</p>
+<ul>
+<li>Adding noise to dense vectors.</li>
+<li>Applying transformations to vectors.</li>
+<li>Reducing dimensionality while preserving distances.</li>
+</ul>
+
+<h3>Multimodal RAG</h3>
+<ul>
+<li>Text documents and images; audio and video also possible.</li>
+<li>Requirements: Both retriever and LLM need multimodal capabilities.</li>
+</ul>
+<p>A multimodal embedding model puts text and images into the same space, so text containing "dog" and an image of a dog land near each other, and likewise for trees. That shared space is what makes cross-modal retrieval possible.</p>
+<figure><img src="rag-45.jpg" alt="Multimodal embedding model mapping text about puppies and dogs and images of a dog and a tree into a shared vector space where dogs cluster together and trees cluster together" loading="lazy" /><figcaption>A multimodal embedding model places text and images in one shared vector space — from the course.</figcaption></figure>
+<p>In multimodal vector retrieval, both the multimodal knowledge base and the multimodal prompt go through the multimodal embedding model. Retrieval then becomes a nearest-neighbour search in that shared space, regardless of whether the prompt and the document are text or images.</p>
+<figure><img src="rag-46.jpg" alt="Multimodal vector retrieval, with a multimodal knowledge base and multimodal prompt both embedded by a multimodal embedding model into a shared vector space" loading="lazy" /><figcaption>Multimodal retrieval embeds the knowledge base and the prompt into the same space — from the course.</figcaption></figure>
+<p><strong>Multimodal model</strong></p>
+<ul>
+<li><strong>Language-vision model:</strong> Processes both text and images using a shared token sequence.</li>
+<li><strong>Image tokenization:</strong> Breaks images into patch-based tokens, typically 100–1000 tokens.</li>
+<li><strong>Multimodal transformer:</strong> Understands text–image relationships through a unified transformer.</li>
+</ul>
+<p><strong>Common file formats:</strong> Enables ingesting many common file formats (e.g. slides and PDFs) easily treated as image files.</p>
+<p><strong>PDF RAG:</strong> Slides and PDFs are information-dense.</p>
+<ul>
+<li>Text</li>
+<li>Captions</li>
+<li>Charts</li>
+<li>Images</li>
+</ul>
+<ul>
+<li><strong>Old approach:</strong> Sophisticated detection algorithms.</li>
+<li><strong>New approach:</strong> PDF RAG.</li>
+</ul>
+<p>In PDF RAG, a PDF or slide is split into patches and then vectorized. Scoring works like ColBERT: prompt tokens find the most similar patch in each document, and these maximum similarity scores are added up.</p>
+<figure><img src="rag-47.jpg" alt="PDF RAG splitting a PDF or slide into patches and then vectorizing them, with ColBERT-style scoring that adds up maximum similarity scores" loading="lazy" /><figcaption>PDF RAG splits pages into patches, vectorizes them, and scores them ColBERT-style — from the course.</figcaption></figure>
+<p>Benefits:</p>
+<ul>
+<li>Very flexible.</li>
+<li>Performs well.</li>
+<li>Promising direction for multimodal retrieval.</li>
+<li>Main downside: Requires storing a massive number of vectors in the vector database.</li>
+</ul>
+
+<p><strong>Key takeaway:</strong> Production Retrieval Augmented Generation is mostly about trade-offs you can only manage if you can see them: evaluate at both component and system level, log and trace real traffic, and then tune cost, latency, and security against response quality. Quantization, smaller models and prompts, tiered storage, and caching buy speed and savings, while authentication, tenant separation, and encryption protect the knowledge base. Multimodal RAG, including PDF RAG, extends the same retrieval idea beyond text, at the price of storing far more vectors.</p>
+
+    <h2 id="summary">Summary</h2>
+    <p>RAG works because it separates two jobs that are often confused. The retriever finds the right information; the language model reasons over it and writes the answer. That separation is what lets a system answer from private, specialised, or real-time data that the model never saw in training — a codebase, company documents, medical or legal files, or the live web — without retraining the model every time the knowledge changes.</p>
+    <p>The quality of the whole system rests first on retrieval. Keyword search with TF-IDF and BM25 is exact and interpretable, semantic search with embeddings understands meaning, and hybrid search combines the two, with metadata filtering and reciprocal rank fusion to merge the results. Precision, recall, MAP, and MRR tell you whether the retriever is actually finding the relevant documents, and ranking them high enough to be used.</p>
+    <p>At scale, vector databases make that search fast with approximate nearest neighbours and HNSW graphs, while chunking decides what a retrievable unit of text even is. Techniques like HyDE, cross-encoders, and ColBERT then improve the match between a messy question and the documents that should answer it, usually by spending more computation on a smaller, better set of candidates.</p>
+    <p>On the generation side, the augmented prompt is where retrieval becomes an answer. Model choice, sampling, and prompt engineering shape that answer, and they also shape its failure modes — hallucinations, weak citations, and confident answers built on thin context. Agentic RAG adds decisions about when and how to retrieve, while fine-tuning remains the better tool when the goal is to change how a model behaves, rather than what it knows.</p>
+    <p>Finally, production is where RAG becomes engineering. Evaluation has to be continuous, with logging, monitoring, and tracing to see which component failed; quantization and careful choices about model size, prompt size, and storage keep cost and latency in check; security has to account for the data inside the vectors themselves; and multimodal RAG extends the same retrieve-then-generate pattern to images, slides, and PDFs.</p>
+    <p>That is the thread through all five modules: retrieve well, ground the model in what you retrieved, measure both halves honestly, and keep measuring once real users arrive.</p>
+    <hr />
+    <footer><p><a href="writing.html">← Writing</a></p></footer>
+  </main>
+</body>
+</html>
