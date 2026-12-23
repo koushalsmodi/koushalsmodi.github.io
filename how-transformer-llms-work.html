@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>How Transformer LLMs Work — Koushal S Modi</title>
+  <meta name="description" content="Learning notes from the DeepLearning.AI How Transformer LLMs Work course: Bag-of-Words, Word2Vec, self-attention with Query, Key and Value, recent improvements, Mixture of Experts, and computational requirements." />
+  <style>
+    :root { --ink: #4a3200; --body: #543d00; --muted: #8a6d1f; --line: #eadfba; }
+    body { margin: 0; color: var(--body); font-family: Georgia, "Times New Roman", serif; font-size: 20px; line-height: 1.65; background: #fffdf2; border-top: 6px solid #ffbf00; }
+    a { color: var(--body); text-decoration: underline; text-decoration-color: #e0b84f; text-underline-offset: 3px; }
+    a:hover { text-decoration-color: var(--ink); }
+    .top { max-width: 1080px; margin: 0 auto; padding: 28px 24px 0; display: flex; justify-content: space-between; align-items: center; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 15px; }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); font-weight: 600; }
+    .top nav a { text-decoration: none; color: #7a5c00; margin-left: 26px; }
+    .top nav a:hover, .top nav a.active { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+    main { max-width: 760px; margin: 0 auto; padding: 0 24px 80px; }
+    h1 { font-weight: 400; font-size: 48px; line-height: 1.1; margin: 64px 0 20px; color: var(--ink); }
+    h2 { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 24px; color: var(--ink); margin: 52px 0 8px; padding-top: 28px; border-top: 1px solid var(--line); }
+    h3 { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 19px; color: var(--ink); margin: 28px 0 6px; }
+    .meta { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 15px; color: var(--muted); margin: 0 0 12px; }
+    .contents { background: #fff7d6; border: 1px solid var(--line); border-radius: 8px; padding: 18px 22px; margin: 28px 0 8px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 16px; }
+    .contents strong { color: var(--ink); display: block; margin-bottom: 8px; }
+    .contents ol { margin: 0; padding-left: 22px; }
+    .contents li { margin: 5px 0; }
+    .callout { background: #fff7d6; border: 1px solid #ffbf00; border-radius: 8px; padding: 16px 20px; margin: 24px 0; }
+    .callout strong { color: var(--ink); }
+    ul { margin: 8px 0 12px; padding-left: 24px; }
+    li { margin: 6px 0; }
+    code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 16px; background: #fff7d6; padding: 1px 5px; border-radius: 4px; }
+    figure { margin: 24px 0; }
+    figure img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+    figcaption { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 15px; color: var(--muted); margin-top: 8px; }
+    .table-wrap { overflow-x: auto; margin: 24px 0; }
+    table { border-collapse: collapse; width: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 16px; }
+    th { background: #ffbf00; color: var(--ink); text-align: left; }
+    th, td { border: 1px solid var(--line); padding: 10px 12px; vertical-align: top; }
+    tr:nth-child(even) td { background: #fff7d6; }
+    .flow { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 16px; background: #fff7d6; border: 1px solid #ffbf00; border-radius: 8px; padding: 18px 20px; margin: 24px 0; text-align: center; }
+    .flow .step { display: inline-block; background: #fffdf2; border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; margin: 4px 2px; color: var(--ink); }
+    .flow .arrow { color: var(--muted); }
+    hr { border: none; border-top: 1px solid var(--line); margin: 56px 0; }
+    footer { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 15px; color: var(--muted); }
+    @media (max-width: 640px) { body { font-size: 18px; } h1 { font-size: 38px; } .top { flex-direction: column; gap: 16px; align-items: flex-start; } .top nav a { margin-left: 0; margin-right: 20px; } }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <a class="brand" href="index.html">Koushal S Modi</a>
+    <nav>
+      <a href="writing.html" class="active">Writing</a>
+      <a href="projects.html">Projects</a>
+      <a href="certifications.html">Certifications</a>
+      <a href="index.html">About</a>
+    </nav>
+  </div>
+  <main>
+    <h1>How Transformer LLMs Work</h1>
+    <p class="meta">Learning note · Notes from the DeepLearning.AI How Transformer LLMs Work course</p>
+    <p>These are my notes from the DeepLearning.AI course on how transformer LLMs work — from Bag-of-Words and Word2Vec to self-attention, recent architectural improvements, Mixture of Experts, and the computational cost of running a modern LLM. The diagrams are from the course.</p>
+    <div class="contents">
+      <strong>Contents</strong>
+      <ol>
+        <li><a href="#history">A short history of language AI</a></li>
+        <li><a href="#bag-of-words">Bag-of-Words</a></li>
+        <li><a href="#embeddings">Word embeddings and Word2Vec</a></li>
+        <li><a href="#attention-context">Attention, transformers and context length</a></li>
+        <li><a href="#architecture">Architectural overview: tokenizer, blocks and the LM head</a></li>
+        <li><a href="#block">The transformer block</a></li>
+        <li><a href="#self-attention">Self-attention: Query, Key and Value, with a worked example</a></li>
+        <li><a href="#recent-improvements">Recent improvements: 2017 vs 2024</a></li>
+        <li><a href="#moe">Mixture of Experts (MoE)</a></li>
+        <li><a href="#computational-requirements">Computational requirements</a></li>
+        <li><a href="#summary">Summary</a></li>
+      </ol>
+    </div>
+
+    <h2 id="history">1. A short history of language AI</h2>
+    <p>Modern language models did not appear all at once. Early methods counted words. Word2Vec then learned dense embeddings in which similar words sat near each other. The transformer, introduced in 2017, replaced recurrence with attention and made large-scale parallel training practical. Encoder-only models such as BERT, decoder-only models such as GPT, and encoder–decoder models such as T5 all grew from that one idea.</p>
+    <figure><img src="transformer-01.jpg" alt="Timeline of language AI from Bag-of-Words to ChatGPT" loading="lazy" /><figcaption>A recent history of language AI, from Bag-of-Words to ChatGPT — from the course.</figcaption></figure>
+    <p>Two families matter most in these notes. An <strong>encoder</strong> reads the whole input and produces a rich, context-sensitive representation, which is why most embedding models are encoder-based. A <strong>decoder</strong> generates text one token at a time, which is the basis of popular LLMs from OpenAI, Anthropic, Cohere and Meta.</p>
+    <figure><img src="transformer-02.jpg" alt="Encoder models representing input and decoder models generating text" loading="lazy" /><figcaption>Encoder models represent input; decoder models generate text — from the course.</figcaption></figure>
+
+    <h2 id="bag-of-words">2. Bag-of-Words</h2>
+    <p>Text is unstructured data, so the first problem is turning it into numbers. <strong>Bag-of-Words (BoW)</strong> represents text as a large, sparse vector that simply records which words are present. It was widely used in the early 2000s, and its main weakness is that it has no understanding of word order or context.</p>
+    <h3>How Bag-of-Words works</h3>
+    <ul>
+      <li><strong>Step 1 — Input.</strong> Gather the input sequences from your documents.</li>
+      <li><strong>Step 2 — Tokenization.</strong> Split the input into tokens. In this simple example the split is by whitespace and the text is lowercased, but in general tokens can be words, subwords or characters.</li>
+      <li><strong>Step 3 — Vocabulary.</strong> Collect every unique token across the input. The number of unique tokens is the <strong>vocabulary size</strong>, and each vocabulary entry appears only once.</li>
+      <li><strong>Step 4 — Vector representation.</strong> Mark where each token of the sentence appears in the vocabulary. For “my cat is cute” against the vocabulary below, the vector is 0 1 0 1 0 1 1.</li>
+    </ul>
+    <figure><img src="transformer-03.jpg" alt="Bag-of-Words example turning My cat is cute into the vector 0 1 0 1 0 1 1" loading="lazy" /><figcaption>Language as a Bag-of-Words: “My cat is cute” becomes the vector 0 1 0 1 0 1 1 — from the course.</figcaption></figure>
+    <p>Repeated words can be handled in two ways. <strong>Binary BoW</strong> records only whether a word exists. <strong>Count BoW</strong> records how many times it appears. Either way, “the dog chased the cat” and “the cat chased the dog” look almost identical to Bag-of-Words, which is exactly the limitation embeddings were built to fix.</p>
+    <div class="callout"><strong>Key takeaway.</strong> Bag-of-Words counts words; it does not understand them. Meaning and context need a richer representation.</div>
+
+    <h2 id="embeddings">3. Word embeddings and Word2Vec</h2>
+    <p>A neural network is layers of weighted connections: each node takes weighted inputs, performs a calculation, and produces an output. <strong>Word embeddings</strong> use that machinery to give every word a dense vector of numbers, so that words used in similar ways end up with similar vectors.</p>
+    <figure><img src="transformer-04.jpg" alt="Simple neural network with input features, a hidden layer and an output" loading="lazy" /><figcaption>A simple neural network: input features, a hidden layer, and an output — from the course.</figcaption></figure>
+    <p><strong>Word2Vec</strong>, released in 2013, learned semantic word representations by training on large amounts of text. It starts by giving every word in the vocabulary a randomly initialised embedding — say, five numbers per word in a toy example — and then improves those numbers through a prediction task.</p>
+    <figure><img src="transformer-05.jpg" alt="Word2Vec training predicting whether cat and cute are neighbours, scoring 0.74" loading="lazy" /><figcaption>Word2Vec training asks whether two words are neighbours; here “cat” and “cute” score 0.74 — from the course.</figcaption></figure>
+    <ul>
+      <li><strong>Step 1.</strong> Assign every word an embedding vector, initialised with random values.</li>
+      <li><strong>Step 2.</strong> In each training step, take word pairs from the text and train the model to predict whether they are likely to be neighbours in a sentence. Words that tend to share neighbours move closer together in embedding space; words that do not, move apart. The resulting embeddings capture word meaning.</li>
+    </ul>
+    <figure><img src="transformer-06.jpg" alt="Embedding dimensions behaving like properties such as animal and newborn" loading="lazy" /><figcaption>Embedding dimensions behave like properties: “cats” and “puppy” score highly on “animal”, while “puppy” and “baby” score highly on “newborn” — from the course.</figcaption></figure>
+    <p>Plotted in two dimensions, related words cluster together: cats, dog and puppy in one neighbourhood; apple and banana in another; baby near adult. Real embeddings use hundreds or thousands of dimensions, so the clusters are far richer than any two-dimensional picture.</p>
+    <figure><img src="transformer-07.jpg" alt="Similar words clustered near each other in embedding space" loading="lazy" /><figcaption>Similar words sit near each other in embedding space — from the course.</figcaption></figure>
+    <p>Embeddings also come at different levels. A representation model can embed a whole document, a sentence, a word, or individual tokens, depending on what the task needs.</p>
+    <figure><img src="transformer-08.jpg" alt="Document, sentence, word and token embeddings" loading="lazy" /><figcaption>Types of embeddings: document, sentence, word and token embeddings — from the course.</figcaption></figure>
+    <div class="callout"><strong>Important limitation.</strong> Word2Vec creates <strong>static</strong> embeddings. The word “bank” gets the same vector whether it means a financial bank or the bank of a river. Transformers fix this by making each token’s representation depend on its context.</div>
+
+    <h2 id="attention-context">4. Attention, transformers and context length</h2>
+    <p><strong>Attention</strong> lets a model focus on the parts of the input that are relevant to one another — tokens “attend” to each other and amplify the useful signal. <strong>Self-attention</strong> applies this within a single sequence: instead of comparing two separate sequences, the sequence is compared with itself, so every token can gather information from the other tokens around it.</p>
+    <figure><img src="transformer-09.jpg" alt="Transformer decoder with masked self-attention, encoder attention and a feedforward network" loading="lazy" /><figcaption>A transformer decoder with masked self-attention, encoder attention and a feedforward network — from the course.</figcaption></figure>
+    <p>In a decoder, attention is <strong>masked</strong>: each position can attend to itself and to earlier positions, but never to future positions. That mask is what makes next-token prediction honest — the model cannot peek at the answer it is trying to predict.</p>
+    <h3>Context length</h3>
+    <p><strong>Context length</strong> is the maximum number of tokens — prompt tokens plus previously generated tokens — that an LLM can consider at one time. The model uses that context to understand the prompt and everything generated so far when predicting the next token. Each generated token is appended to the input, so the current context grows by one at every step until it reaches the model’s maximum.</p>
+    <figure><img src="transformer-10.jpg" alt="Context length with prompt and generated tokens growing one token at a time" loading="lazy" /><figcaption>Context length: prompt and generated tokens together, growing one token at a time — from the course.</figcaption></figure>
+
+    <h2 id="architecture">5. Architectural overview: tokenizer, blocks and the LM head</h2>
+    <p>A transformer LLM has three main stages. The <strong>tokenizer</strong> holds the vocabulary and turns text into token IDs. A <strong>stack of transformer blocks</strong> turns token embeddings into context-rich representations. The <strong>language-model head (LM head)</strong> scores every token in the vocabulary as a candidate for the next token, producing one token at a time.</p>
+    <figure><img src="transformer-11.jpg" alt="Transformer LLM with tokenizer, stack of transformer blocks and LM head" loading="lazy" /><figcaption>A transformer LLM: tokenizer, stack of transformer blocks, and LM head — from the course.</figcaption></figure>
+    <p>Two details are worth stating precisely. The tokenizer holds the vocabulary, while the model itself contains the token embeddings. And the LM head produces scores (logits) that are converted into probabilities: at temperature 0 the model effectively picks the most probable token — the greedy choice — while a higher temperature makes the choice more random.</p>
+
+    <h2 id="block">6. The transformer block</h2>
+    <p>Each transformer block contains two sub-layers. <strong>Self-attention</strong> mixes information across positions, so a token can incorporate relevant context. The <strong>feedforward neural network</strong> then processes each position’s enriched vector independently, looking for more complex patterns. Blocks are stacked, so representations become richer layer by layer before the LM head makes the final prediction.</p>
+    <figure><img src="transformer-12.jpg" alt="Transformer block with self-attention followed by a feedforward network" loading="lazy" /><figcaption>Inside the stack: each transformer block is self-attention followed by a feedforward network — from the course.</figcaption></figure>
+    <figure><img src="transformer-13.jpg" alt="Attention helping a token work out what it refers to from context" loading="lazy" /><figcaption>Attention lets a token incorporate relevant information from its context — here, working out what “it” refers to — from the course.</figcaption></figure>
+
+    <h2 id="self-attention">7. Self-attention: Query, Key and Value</h2>
+    <p>Self-attention does two jobs. <strong>Relevance scoring</strong> assigns a score to how relevant each input token is to the token currently being processed. <strong>Combining information</strong> then blends the relevant tokens’ information into the current token’s vector. Queries, Keys and Values are how those two jobs are implemented.</p>
+    <h3>A worked example with an actual sentence</h3>
+    <p>Take the sentence <strong>“The dog chased the llama because it …”</strong> and ask what the model should do at the token <strong>“it”</strong>. To predict what comes next, “it” needs information from earlier tokens — most plausibly from “dog”. Each token produces three vectors through learned projection matrices:</p>
+    <ul>
+      <li><strong>Query (Q)</strong> — what the current token is looking for. The query from “it” roughly asks: “which earlier token am I referring to?”</li>
+      <li><strong>Key (K)</strong> — what each token advertises about itself. The key from “dog” advertises something like “animate subject of the sentence”.</li>
+      <li><strong>Value (V)</strong> — the information a token actually contributes if it is attended to. The value from “dog” carries dog-related content into the representation of “it”.</li>
+    </ul>
+    <p>Relevance is the dot product of the query with each key, scaled down by the square root of the key dimension so the scores stay in a sensible range. Softmax then converts those scores into attention probabilities that sum to 100%. The table below uses small illustrative scores so every number can be checked by hand; a trained model learns its own projections and produces its own scores.</p>
+    <div class="table-wrap"><table>
+      <tr><th>Token attended to</th><th>Relevance score Q·K / √d</th><th>Attention probability after softmax</th></tr>
+      <tr><td>The</td><td>1.20</td><td>21.7%</td></tr>
+      <tr><td>dog</td><td>1.60</td><td>32.3%</td></tr>
+      <tr><td>chased</td><td>0.20</td><td>8.0%</td></tr>
+      <tr><td>the</td><td>0.60</td><td>11.9%</td></tr>
+      <tr><td>llama</td><td>0.00</td><td>6.5%</td></tr>
+      <tr><td>because</td><td>0.30</td><td>8.8%</td></tr>
+      <tr><td>it</td><td>0.50</td><td>10.8%</td></tr>
+    </table></div>
+    <p>Reading the table: “it” attends most strongly to “dog” (32.3%), which is the sensible reading of the sentence. Its new representation is the weighted sum of all seven Value vectors using these probabilities, so dog-information contributes the most, without completely discarding the rest of the sentence. The course diagram shows the same idea with its own illustrative percentages.</p>
+    <figure><img src="transformer-14.jpg" alt="Relevance scoring comparing the current token Query with every token Key" loading="lazy" /><figcaption>Relevance scoring: the current token’s Query is compared with every token’s Key — from the course.</figcaption></figure>
+    <figure><img src="transformer-15.jpg" alt="Combining information by weighting Values with relevance scores and summing" loading="lazy" /><figcaption>Combining information: relevance scores weight the Values, and the weighted Values are summed — from the course.</figcaption></figure>
+    <h3>The complete attention mechanism</h3>
+    <p>Putting the whole mechanism together, one attention head computes:</p>
+    <div class="flow">
+      <span class="step">Input tokens X</span> <span class="arrow">→</span>
+      <span class="step"><strong>Q</strong> Query</span>
+      <span class="step"><strong>K</strong> Key</span>
+      <span class="step"><strong>V</strong> Value</span> <span class="arrow">→</span>
+      <span class="step"><strong>Q × K<sup>T</sup></strong> relevance scores</span> <span class="arrow">→</span>
+      <span class="step">scale + mask future positions</span> <span class="arrow">→</span>
+      <span class="step"><strong>Softmax</strong> → <strong>P</strong> attention probabilities</span> <span class="arrow">→</span>
+      <span class="step"><strong>P × V</strong> weighted combination</span> <span class="arrow">→</span>
+      <span class="step"><strong>Attention output</strong></span>
+    </div>
+    <p>In formula form: <code>Attention(Q, K, V) = softmax(QKᵀ / √dₖ + mask) V</code>. The mask is what enforces the “no looking ahead” rule in a decoder, by setting future positions’ scores to negative infinity before softmax, which gives them zero probability.</p>
+    <h3>Multiple heads</h3>
+    <p>Each attention head has its own set of Queries, Keys and Values, so different heads can track different kinds of relationships at the same time — one head may follow grammar, another may follow meaning. Their outputs are combined into a single enriched representation. In grouped-query attention, several query heads share the same Keys and Values, which saves memory; this returns in the next section.</p>
+    <figure><img src="transformer-16.jpg" alt="Multi-head attention with grouped Keys and Values combined into one output" loading="lazy" /><figcaption>Multi-head attention with grouped Keys and Values: heads are combined into one output — from the course.</figcaption></figure>
+    <div class="callout"><strong>Key takeaway.</strong> Self-attention computes token relationships for context; the feedforward network then processes the enriched vectors for complex patterns.</div>
+
+    <h2 id="recent-improvements">8. Recent improvements: 2017 vs 2024</h2>
+    <p>The 2024-era transformer block, as in Llama 3, keeps the 2017 skeleton — attention, feedforward network, residual connections — but changes several details. The changes are mostly about training stability, longer context, and cheaper inference.</p>
+    <figure><img src="transformer-17.jpg" alt="2017 transformer decoder beside a 2024-era block with pre-normalisation, grouped-query attention and rotary embeddings" loading="lazy" /><figcaption>The 2017 transformer decoder beside a 2024-era block with pre-normalisation, grouped-query attention and rotary embeddings — from the course.</figcaption></figure>
+    <div class="table-wrap"><table>
+      <tr><th>Design choice</th><th>2017 transformer</th><th>2024-era models, and what it means</th></tr>
+      <tr><td>Positional information</td><td>Sinusoidal positional encoding added to token embeddings once, at the input.</td><td>Rotary embeddings (RoPE) applied inside attention, at every layer. Position is encoded where it is used, and relative distances between tokens fall out naturally.</td></tr>
+      <tr><td>Normalisation</td><td>Post-normalisation: “Add and normalize” after each sub-layer.</td><td>Pre-normalisation with RMSNorm before each sub-layer, plus a final norm. The residual path stays clean, so very deep models train more stably.</td></tr>
+      <tr><td>Residual layers</td><td>Residual connection around each sub-layer, then normalisation.</td><td>Residual connections remain, but normalisation moves inside the branch. Information and gradients flow through an unobstructed residual stream.</td></tr>
+      <tr><td>Attention heads</td><td>Multi-head attention: every head has its own Keys and Values.</td><td>Grouped-query attention: groups of query heads share Keys and Values. Almost the same quality, with a much smaller KV cache and faster generation.</td></tr>
+      <tr><td>Positional encoding location</td><td>Added once, before the first block, so position must survive every layer.</td><td>Injected at the self-attention layer of every block, so each layer gets fresh position information.</td></tr>
+    </table></div>
+    <h3>What each change means, in plain terms</h3>
+    <ul>
+      <li><strong>Pre-normalisation.</strong> Normalising before attention and the feedforward network, instead of after adding their outputs back, keeps activations well behaved through dozens of layers. In practice it means deeper models that train without the careful warm-up the original design needed. RMSNorm is the simpler normalisation most modern models use.</li>
+      <li><strong>Residual layers.</strong> The residual stream is the model’s main highway: each block reads from it and writes an update back. Pre-normalisation keeps that highway unobstructed, which is a large part of why 2024 models can be so deep.</li>
+      <li><strong>Grouped-query attention.</strong> Queries still come in many heads, but Keys and Values are shared within groups. Because generation caches Keys and Values for every previous token, sharing them cuts cache memory and bandwidth — the real bottleneck when generating long outputs.</li>
+      <li><strong>Rotary embeddings (RoPE).</strong> Instead of adding a position vector to the token embedding, RoPE rotates each Query and Key by an angle that depends on its position. The dot product between a Query and a Key then depends on their relative distance, which is what attention actually cares about, and it generalises better to long contexts.</li>
+    </ul>
+    <figure><img src="transformer-19.jpg" alt="Rotary embeddings adding positional information at the self-attention layer" loading="lazy" /><figcaption>Rotary embeddings add positional information at the self-attention layer — from the course.</figcaption></figure>
+    <h3>Positional encoding and packed training data</h3>
+    <p>Position also matters when training data is packed efficiently. Rather than padding every document to the full context size, several documents are packed into one sequence with separator tokens. For that to work, positional information must make sense per document — token 1 of document 2 is a fresh start, not a continuation of document 1 — and attention should not leak across document boundaries.</p>
+    <figure><img src="transformer-18.jpg" alt="Efficient training-data packing needing positional encoding that respects document boundaries" loading="lazy" /><figcaption>Efficient training-data packing needs positional encoding that respects document boundaries — from the course.</figcaption></figure>
+
+    <h2 id="moe">9. Mixture of Experts (MoE)</h2>
+    <p>In a dense decoder, every token passes through the same feedforward network. A <strong>Mixture of Experts</strong> layer replaces that single network with many feedforward networks, each called an <strong>expert</strong>, and activates only a subset of them for each token. Because only a subset runs, the model is called <strong>sparse</strong>.</p>
+    <figure><img src="transformer-20.jpg" alt="Router at each layer choosing which expert processes the input vector" loading="lazy" /><figcaption>A router at each layer chooses which expert processes the input vector — from the course.</figcaption></figure>
+    <p>Experts are not specialised in human domains such as “Psychology” or “Biology”. They tend to capture patterns such as punctuation, verbs, conjunctions and visual descriptions — whatever division of labour training finds useful.</p>
+    <figure><img src="transformer-21.jpg" alt="Experts capturing punctuation, verbs, conjunctions and similar patterns" loading="lazy" /><figcaption>What experts capture: punctuation, verbs, conjunctions and similar patterns — from the course.</figcaption></figure>
+    <h3>The router</h3>
+    <p>A <strong>router</strong> decides which experts each input token goes to. The router is itself a small feedforward network. For each expert it produces a score for how suitable that expert is for the input, then selects the best expert — or, in many models, the top few experts — and combines their outputs, typically as a weighted sum.</p>
+    <figure><img src="transformer-22.jpg" alt="Router scoring experts and sending the token to the selected ones" loading="lazy" /><figcaption>Routing the input: the router scores experts and sends the token to the selected ones — from the course.</figcaption></figure>
+
+    <h2 id="computational-requirements">10. Computational requirements</h2>
+    <p>MoE makes the difference between <strong>loading</strong> a model and <strong>running</strong> it impossible to ignore. All parameters must be stored, but only the active parameters do arithmetic for a given token.</p>
+    <figure><img src="transformer-23.jpg" alt="Active parameters as shared components plus the two selected experts" loading="lazy" /><figcaption>Active parameters: shared components plus the two selected experts — from the course.</figcaption></figure>
+    <figure><img src="transformer-24.jpg" alt="Mixtral 8x7B with 46.7B sparse parameters to load and far fewer active when running" loading="lazy" /><figcaption>Mixtral 8×7B: 46.7B sparse parameters to load, far fewer active when running — from the course.</figcaption></figure>
+    <p>One correction to my original note: Mixtral does not select “2 parameters”. It selects <strong>2 experts per token, per MoE layer</strong>. The model has about 46.7B total (sparse) parameters, of which roughly 12.9B are active for each token — the shared embeddings, attention and LM head, plus the two chosen experts.</p>
+    <h3>Memory: what it costs to load a model</h3>
+    <p>Weight memory is parameters multiplied by bytes per parameter. At 16-bit precision (FP16 or BF16, 2 bytes each), Mixtral’s 46.7B parameters need about 93 GB just for weights. Quantising to 8-bit halves that to about 47 GB, and 4-bit brings it to about 23 GB, at some cost to quality. On top of weights, inference needs room for activations and the KV cache, and training needs far more again for gradients and optimiser states.</p>
+    <div class="table-wrap"><table>
+      <tr><th>Precision</th><th>Bytes per parameter</th><th>Mixtral 46.7B weights</th><th>Active compute per token</th></tr>
+      <tr><td>FP16 / BF16</td><td>2</td><td>≈ 93 GB</td><td>≈ 12.9B parameters</td></tr>
+      <tr><td>INT8</td><td>1</td><td>≈ 47 GB</td><td>≈ 12.9B parameters</td></tr>
+      <tr><td>INT4</td><td>0.5</td><td>≈ 23 GB</td><td>≈ 12.9B parameters</td></tr>
+    </table></div>
+    <h3>Compute: what it costs to run a model</h3>
+    <ul>
+      <li><strong>Attention</strong> compares every token with every earlier token, so its cost grows roughly with the square of the context length. Doubling the context roughly quadruples attention work and KV-cache size.</li>
+      <li><strong>KV cache.</strong> Generation caches Keys and Values so they are not recomputed for every new token. Cache size is 2 × layers × KV heads × head dimension × sequence length × batch size × bytes per value — which is exactly why grouped-query attention, with fewer KV heads, matters so much in practice.</li>
+      <li><strong>Feedforward / experts.</strong> In a dense model every token pays for the full feedforward network. In MoE, a token pays only for its selected experts, so arithmetic per token tracks active parameters, not total parameters.</li>
+      <li><strong>Prefill vs decode.</strong> Processing the prompt is parallel and compute-bound; generating tokens one at a time is memory-bandwidth-bound, because the weights must be streamed from memory for every token.</li>
+      <li><strong>Training vs inference.</strong> Training additionally stores gradients and optimiser states and runs a backward pass, so it needs several times the memory of inference at the same precision.</li>
+    </ul>
+    <figure><img src="transformer-25.jpg" alt="MoE trade-offs of performance and flexible architecture against loading memory and complexity" loading="lazy" /><figcaption>MoE trade-offs: strong performance and flexible architecture, against loading memory and complexity — from the course.</figcaption></figure>
+    <p>The pros-and-cons summary needs one nuance. MoE inference arithmetic is low for the model’s size, but VRAM for <strong>loading</strong> is high, because every expert must be resident (or expensively offloaded) even though only two run per token. The honest summary is: high performance and a flexible architecture, in exchange for high loading memory, a more complex architecture, and a higher overfitting risk that routing and load-balancing have to manage.</p>
+    <div class="callout"><strong>Key takeaway.</strong> Total parameters decide whether a model fits in memory; active parameters decide how fast and how cheaply it runs. MoE separates those two numbers.</div>
+
+    <h2 id="summary">11. Summary</h2>
+    <p>The story of these notes is a steady move from counting, to meaning, to context. Bag-of-Words represented text as sparse counts with no sense of order. Word2Vec learned dense embeddings in which similar words sit near each other, but each word still had one fixed meaning. The transformer changed the unit of computation: with self-attention, every token builds its representation by querying the tokens around it, weighing their relevance through Queries and Keys, and combining their Values — so “it” can mean the dog in one sentence and the river bank in another.</p>
+    <p>Architecturally, a decoder LLM is a tokenizer, a stack of transformer blocks that alternate self-attention with feedforward networks, and an LM head that turns the final representation into next-token probabilities, sampled with a temperature. Since 2017 the skeleton has stayed recognisable while the details improved: pre-normalisation with RMSNorm for stable depth, rotary embeddings applied inside attention for relative position, grouped-query attention for a smaller KV cache, and careful data packing for efficient training.</p>
+    <p>Mixture of Experts then separates capacity from compute: many expert feedforward networks, a small router choosing a few per token, and a model such as Mixtral that loads 46.7B parameters while activating only about 12.9B per token. That separation is the computational lesson of the course — memory is set by total parameters and precision, speed and cost are set by active parameters, context length and the KV cache, and modern architecture choices are largely about improving that trade-off.</p>
+    <div class="callout"><strong>In one line.</strong> Transformers work because attention lets every token decide, from context, which other tokens matter — and everything since 2017 has made that decision deeper, longer-range and cheaper.</div>
+
+    <hr />
+    <footer><p><a href="writing.html">← Writing</a></p></footer>
+  </main>
+</body>
+</html>
